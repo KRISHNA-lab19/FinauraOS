@@ -1,777 +1,1117 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
-  Sparkles,
   ArrowRight,
   ShieldCheck,
-  CheckCircle2,
-  AlertCircle,
+  Zap,
   TrendingUp,
-  Building2,
+  Sparkles,
+  Calculator,
+  UserCheck,
+  CheckCircle2,
+  AlertTriangle,
+  FileSpreadsheet,
+  Building,
   Briefcase,
   Layers,
   ChevronRight,
-  LogIn,
-  Sliders,
-  DollarSign,
-  Check,
+  ChevronDown,
+  ExternalLink,
+  Laptop,
+  Coins,
+  Receipt,
+  HelpCircle,
   Clock,
-  UserCheck,
+  Lock,
   Compass,
-  Zap,
-  ArrowUpRight
+  Copy,
+  Check,
 } from 'lucide-react';
-import { UserPersona, BusinessType, UserAccount } from '../../types';
-import { FinauraLogo, FinauraLogoMark } from '../FinauraLogo';
+import { FinauraLogo } from '../FinauraLogo';
 import { AuthModal } from '../AuthModal';
+import { useTypewriter } from '../../hooks/useTypewriter';
+import { UserPersona, UserAccount } from '../../types';
 
-interface PublicLandingViewProps {
-  onEnterApp: (persona?: UserPersona, businessName?: string) => void;
-  onStartOnboarding: () => void;
-  onAuthenticate?: (user: UserAccount, defaultPersona?: UserPersona, defaultBusinessName?: string) => void;
+interface PublicLandingProps {
+  onEnterApp?: (persona?: UserPersona, businessName?: string) => void;
+  onStartOnboarding?: () => void;
+  onAuthenticate?: (user: UserAccount, persona?: UserPersona, businessName?: string) => void;
 }
 
-export function PublicLandingView({ onEnterApp, onStartOnboarding, onAuthenticate }: PublicLandingViewProps) {
-  const [selectedPersona, setSelectedPersona] = useState<UserPersona>('startup');
-  const [estTurnover, setEstTurnover] = useState<number>(45); // in Lakhs INR
-  const [estBusinessType, setEstBusinessType] = useState<BusinessType>('pvt_ltd');
+export const PublicLandingView: React.FC<PublicLandingProps> = ({
+  onEnterApp,
+  onStartOnboarding,
+  onAuthenticate,
+}) => {
+  const [selectedPersona, setSelectedPersona] = useState<UserPersona>('freelancer');
+  const [showAuthModal, setShowAuthModal] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [pillsVisible, setPillsVisible] = useState(false);
+  const [copied, setCopied] = useState(false);
 
-  const [showAuthModal, setShowAuthModal] = useState<boolean>(false);
-  const [authMode, setAuthMode] = useState<'login' | 'signup'>('login');
+  // Background video refs and state for mouse-scrubbing
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const prevXRef = useRef<number | null>(null);
+  const targetTimeRef = useRef<number>(0);
+  const isSeekingRef = useRef<boolean>(false);
 
-  const estimatedTaxSavings = Math.round(estTurnover * 0.045 * 10) / 10;
-  const estimatedHoursSaved = Math.round(14 + (estTurnover / 15) * 4);
-  const estimatedPenaltyRiskAvoided = Math.round(15000 + estTurnover * 600);
+  // Typewriter hook for hero message
+  const typewriterText =
+    'Autonomous financial OS for Bharat. 50% flat tax under 44ADA, real-time GST 2B reconciliation & zero tax notices.';
+  const { displayed, done } = useTypewriter({
+    text: typewriterText,
+    speed: 34,
+    startDelay: 500,
+  });
 
-  const personasData: Record<
+  // Action pill buttons become visible 400ms after page load
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setPillsVisible(true);
+    }, 400);
+    return () => clearTimeout(timer);
+  }, []);
+
+  // Video mouse-scrub control
+  useEffect(() => {
+    const SENSITIVITY = 0.8;
+
+    const handleMouseMove = (e: MouseEvent) => {
+      if (prevXRef.current === null) {
+        prevXRef.current = e.clientX;
+        return;
+      }
+      const delta = e.clientX - prevXRef.current;
+      prevXRef.current = e.clientX;
+
+      const video = videoRef.current;
+      if (!video || !video.duration || Number.isNaN(video.duration)) return;
+
+      const timeOffset = (delta / window.innerWidth) * SENSITIVITY * video.duration;
+      const newTarget = Math.max(0, Math.min(video.duration, targetTimeRef.current + timeOffset));
+      targetTimeRef.current = newTarget;
+
+      if (!isSeekingRef.current) {
+        isSeekingRef.current = true;
+        video.currentTime = newTarget;
+      }
+    };
+
+    window.addEventListener('mousemove', handleMouseMove);
+    return () => {
+      window.removeEventListener('mousemove', handleMouseMove);
+    };
+  }, []);
+
+  const handleSeeked = () => {
+    const video = videoRef.current;
+    if (!video || !video.duration) {
+      isSeekingRef.current = false;
+      return;
+    }
+    if (Math.abs(video.currentTime - targetTimeRef.current) > 0.02) {
+      video.currentTime = targetTimeRef.current;
+    } else {
+      isSeekingRef.current = false;
+    }
+  };
+
+  const handleLoadedMetadata = () => {
+    if (videoRef.current) {
+      targetTimeRef.current = videoRef.current.currentTime || 0;
+    }
+  };
+
+  const handleCopyEmail = async () => {
+    try {
+      await navigator.clipboard.writeText('hello@finaura.co');
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    }
+  };
+
+  const scrollToSection = (id: string) => {
+    const el = document.getElementById(id);
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth' });
+    }
+  };
+
+  // Savings Estimator state
+  const [annualTurnoverLakhs, setAnnualTurnoverLakhs] = useState<number>(36);
+  const [businessType, setBusinessType] = useState<'service' | 'trading' | 'tech'>('service');
+
+  // Dynamic calculations for Tax Savings Estimator
+  const turnoverAmount = annualTurnoverLakhs * 100000;
+  const standardEstimatedTax = Math.round(turnoverAmount * 0.22);
+  const finauraOptimizedTax =
+    businessType === 'service'
+      ? Math.round(turnoverAmount * 0.5 * 0.125) // Section 44ADA 50% presumptive
+      : Math.round(turnoverAmount * 0.08 * 0.15); // Section 44AD 8% presumptive
+
+  const estimatedTaxSaved = Math.max(0, standardEstimatedTax - finauraOptimizedTax);
+  const hoursSavedPerMonth = 18;
+
+  // Persona Details
+  const personaCards: Record<
     UserPersona,
     {
       title: string;
       tagline: string;
-      icon: any;
       painPoint: string;
-      finauraAdvantage: string;
+      finauraSolution: string;
       keyFeatures: string[];
-      statutorySection: string;
-      sampleTurnover: string;
+      stat: string;
+      statLabel: string;
+      demoBusinessName: string;
     }
   > = {
-    startup: {
-      title: 'Tech Startups & High-Growth Founders',
-      tagline: 'Preserve runway, automate TDS contractor deductions, and stay investor-ready.',
-      icon: Zap,
-      painPoint: 'Founders lose valuable engineering time wrestling with complex accounting charts, missing Section 194J contractor TDS cutoffs, and risking statutory interest under Section 234.',
-      finauraAdvantage: 'Continuous cash runway velocity tracking, instant vendor deduplication, TDS Challan 281 drafting, and Section 80-IAC tax exemption readiness.',
-      keyFeatures: [
-        'Real-time cash runway & monthly burn velocity',
-        'Section 194J / 194C contractor TDS computation in 1 click',
-        'ESOP & statutory compliance audit trail',
-        'Direct collaboration with startup-specialized ICAI CAs',
-      ],
-      statutorySection: 'Section 80-IAC & TDS 194J',
-      sampleTurnover: '₹50L – ₹10Cr Seed/Series A',
-    },
     freelancer: {
-      title: 'Freelancers & Independent Consultants',
-      tagline: 'Presumptive tax optimization, foreign remittance LUTs, and zero spreadsheet stress.',
-      icon: Briefcase,
-      painPoint: 'Independent creators overpay income tax by neglecting Section 44ADA (50% presumptive profit rule) and face penalties for unfiled export remittance LUTs.',
-      finauraAdvantage: 'Instant 44ADA presumptive computation, zero-rated export invoicing with automatic Letter of Undertaking (LUT) support, and automated retainer tracking.',
+      title: 'Freelancers & Solo Creators',
+      tagline: '50% Flat Presumptive Tax under Sec 44ADA with 0 Bookkeeping headache.',
+      painPoint: 'Tired of tracking every coffee receipt and getting surprise 194J TDS notices?',
+      finauraSolution: 'Finaura automatically syncs TDS credits from 26AS, reconciles international payments (Wise/Stripe), and computes advance tax in 1 click.',
       keyFeatures: [
-        'Section 44ADA 50% presumptive deduction engine',
-        'Zero-rated export invoices with GST LUT compliance',
-        'Client retainer management with polite automated nudges',
-        'Plain English bank transaction categorization',
+        'Instant 44ADA Presumptive Tax Calculation (Declare 50% as taxable profit)',
+        'Form 26AS & AIS automatic TDS credit matching (Never lose 10% TDS)',
+        'Export Invoices with FIRC & LUT auto-tagging for foreign client remittances',
+        'Direct CA e-filing for ITR-4 without manual spreadsheet preparation',
       ],
-      statutorySection: 'Section 44ADA & Zero-Rated LUT',
-      sampleTurnover: '₹12L – ₹75L Annual Invoicing',
+      stat: '₹1.85 Lakh',
+      statLabel: 'Avg. annual tax legally saved via 44ADA',
+      demoBusinessName: 'Aarav Studio (Freelance UX & Tech)',
+    },
+    startup: {
+      title: 'Tech & SaaS Startups',
+      tagline: 'Runway visibility, GST LUT export filing & investor-ready financials.',
+      painPoint: 'Drowning in vendor TDS (194C/194J), SaaS subscriptions, and GST 2B vs 3B mismatches?',
+      finauraSolution: 'Real-time cash runway burn rate, automated Input Tax Credit (ITC) reconciliation, and clean audit trails ready for angel/VC diligence.',
+      keyFeatures: [
+        'Real-time Cash Runway & Burn Rate forecasting with AI anomaly detection',
+        'GST Export Invoices with Zero-Rated GST & LUT acknowledgement linking',
+        'Automated 194J/194C Vendor TDS withholding and challan generation',
+        'Virtual CA Boardroom with instant response on MCA & RoC filings',
+      ],
+      stat: '14.2 Days',
+      statLabel: 'Runway saved through automated ITC claiming',
+      demoBusinessName: 'ApexLabs Technologies Pvt Ltd',
     },
     msme: {
-      title: 'Agencies, Studios & Professional Services',
-      tagline: 'Milestone retainers, vendor TDS withholding, and effortless GST input reconciliation.',
-      icon: Building2,
-      painPoint: 'Delayed client payments strain operational cash flow, while unmatched vendor invoices in GSTR-2B cause massive forfeited Input Tax Credit (ITC).',
-      finauraAdvantage: 'Automated GSTR-2B vs purchase ledger reconciliation, scheduled milestone billing, and 1-click Challan 281 vendor tax payments.',
+      title: 'MSMEs & Retail Traders',
+      tagline: '45-Day MSME Payment Rule Guard & e-Way Bill compliance in plain English.',
+      painPoint: 'Worried about Section 43B(h) 45-day payment disallowances and supplier disputes?',
+      finauraSolution: 'Finaura flags unpaid MSME vendor invoices before the 45-day deadline, generates QRMP GST reports, and audits purchase registers.',
       keyFeatures: [
-        'Automated GSTR-2B Input Tax Credit (ITC) reconciliation',
-        'Challan 281 TDS payment batching for vendor disbursements',
-        'GST-compliant e-invoicing with QR verification',
-        'Quarterly financial health & statutory scorecards',
+        'Automated Section 43B(h) MSME 45-Day Payment countdown & penalty alerts',
+        'GSTR-2B vs Purchase Register 1-click matching to catch fake ITC invoices',
+        'Bank-to-Book reconciliation for multi-branch Current Accounts',
+        'One-click WhatsApp invoice reminders with instant UPI payment links',
       ],
-      statutorySection: 'GSTR-3B ITC & Section 194C',
-      sampleTurnover: '₹40L – ₹5Cr Annual Billing',
+      stat: '100%',
+      statLabel: 'Protection against Section 43B(h) tax disallowance penalties',
+      demoBusinessName: 'Bharat Traders & Engineering Co.',
     },
     agency: {
-      title: 'D2C Brands & Multi-Channel MSMEs',
-      tagline: 'Omnichannel marketplace reconciliation, TCS deduplication, and inventory margins.',
-      icon: Compass,
-      painPoint: 'Marketplace deductions (Amazon/Flipkart TCS & TDS 194O), returns, and multi-state GST filings create persistent accounting confusion.',
-      finauraAdvantage: 'Unified payout settlement parsing, automated TCS tax credit claims, unit margin protection, and MCA-compliant statutory audit logs.',
+      title: 'Agencies & Service Studios',
+      tagline: 'Multi-client invoicing, milestone retainers & GST reverse charge (RCM).',
+      painPoint: 'Chasing unpaid client retainers while calculating GST on contractor payouts?',
+      finauraSolution: 'Automated recurring retainers, dynamic RCM tax liability detection, and team expense debit cards with AI receipt OCR.',
       keyFeatures: [
-        'Marketplace TCS & Section 194O deduction reconciliation',
-        'Multi-state GSTR-1 jurisdiction breakdown',
-        'Tamper-proof, MCA-compliant statutory audit logs',
-        'Direct CA assignment for annual corporate filing',
+        'Smart Invoicing with automatic 18% GST bifurcation & digital signature',
+        'Reverse Charge Mechanism (RCM) automated journal entries for lawyer/freelancer fees',
+        'Client-wise Profitability and resource margin tracking',
+        'Chartered Accountant review queue with complete document audit history',
       ],
-      statutorySection: 'Section 194O & E-Commerce TCS',
-      sampleTurnover: '₹75L – ₹15Cr Omnichannel GMV',
+      stat: '22 Hrs',
+      statLabel: 'Saved every month on client billing & GST filing',
+      demoBusinessName: 'Mainframe Design & Digital Agency',
     },
   };
 
-  const handleLaunchDemoWithPersona = (p: UserPersona) => {
-    const defaultNames: Record<UserPersona, string> = {
-      startup: 'Nexus AI Labs Pvt Ltd',
-      freelancer: 'Studio Murthy Design',
-      msme: 'Vanguard Digital Media LLP',
-      agency: 'Aura Lifestyle D2C Brands',
-    };
-    onEnterApp(p, defaultNames[p]);
-  };
+  const currentPersonaData = personaCards[selectedPersona];
 
   return (
-    <div className="min-h-screen bg-[#FBFBFC] text-slate-900 flex flex-col font-sans selection:bg-slate-200 selection:text-slate-900">
-      
-      {/* 1. PUBLIC NAVIGATION HEADER (MINIMALIST & CLEAN) */}
-      <header className="sticky top-0 z-40 bg-white/90 backdrop-blur-md border-b border-slate-200/80 px-6 md:px-12 py-4">
-        <div className="max-w-6xl mx-auto flex items-center justify-between gap-6">
-          
-          {/* Brand Identity */}
-          <div className="flex items-center gap-3">
-            <FinauraLogo size="md" subtitle="Financial OS for Bharat" />
+    <div className="min-h-screen bg-white text-slate-900 flex flex-col font-sans selection:bg-blue-100 selection:text-blue-900 scroll-smooth">
+      {/* 1. TOP HERO SECTION WITH MOUSE-SCRUB VIDEO (INTEGRATED DIRECTLY) */}
+      <section
+        id="hero"
+        className="relative w-full h-screen min-h-[640px] max-h-[1080px] overflow-hidden select-none bg-black text-black"
+        style={{ fontFamily: 'var(--font-body)' }}
+      >
+        {/* Background Video with Mouse-Scrubbing */}
+        <video
+          ref={videoRef}
+          id="hero-bg-video"
+          className="absolute inset-0 w-full h-full object-cover z-0 pointer-events-none"
+          style={{
+            objectPosition: '85% center',
+          }}
+          src="https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260530_042513_df96a13b-6155-4f6e-8b93-c9dee66fba08.mp4"
+          muted
+          playsInline
+          preload="auto"
+          onSeeked={handleSeeked}
+          onLoadedMetadata={handleLoadedMetadata}
+        />
+
+        {/* Soft Vignette Gradient on Left to ensure contrast while preserving the person on the right */}
+        <div className="absolute inset-0 bg-gradient-to-r from-white/95 via-white/60 sm:via-white/40 to-transparent pointer-events-none z-[5]" />
+
+        {/* Hero Top Navbar (Fixed on hero, backdrop-blur) */}
+        <header
+          id="hero-navbar"
+          className="absolute top-0 left-0 right-0 z-20 w-full px-5 sm:px-8 py-4 sm:py-5 flex justify-between items-center bg-white/70 backdrop-blur-md border-b border-slate-200/50"
+        >
+          {/* Brand Logo */}
+          <div
+            id="hero-logo"
+            className="flex items-center gap-3 cursor-pointer"
+            onClick={() => {
+              if (onEnterApp) onEnterApp();
+            }}
+          >
+            <FinauraLogo size="md" subtitle="FINANCIAL OS FOR BHARAT" />
           </div>
 
-          {/* Navigation Links */}
-          <nav className="hidden md:flex items-center gap-8 text-xs font-medium text-slate-600">
-            <a href="#what-we-solve" className="hover:text-slate-900 transition-colors">
-              The Problem
-            </a>
-            <a href="#why-finaura" className="hover:text-slate-900 transition-colors">
-              Architecture
-            </a>
-            <a href="#personas" className="hover:text-slate-900 transition-colors">
+          {/* Desktop Nav Links */}
+          <nav
+            id="hero-desktop-nav"
+            className="hidden md:flex items-center gap-6 text-sm lg:text-base text-slate-700 font-medium"
+          >
+            <button
+              type="button"
+              onClick={() => scrollToSection('overview')}
+              className="hover:text-blue-600 transition-colors bg-transparent border-0 p-0 cursor-pointer"
+            >
+              Overview
+            </button>
+            <button
+              type="button"
+              onClick={() => scrollToSection('personas')}
+              className="hover:text-blue-600 transition-colors bg-transparent border-0 p-0 cursor-pointer"
+            >
               Personas
-            </a>
-            <a href="#estimator" className="hover:text-slate-900 transition-colors">
-              Savings Estimator
-            </a>
-            <a href="#ca-network" className="hover:text-slate-900 transition-colors">
+            </button>
+            <button
+              type="button"
+              onClick={() => scrollToSection('architecture')}
+              className="hover:text-blue-600 transition-colors bg-transparent border-0 p-0 cursor-pointer"
+            >
+              Architecture
+            </button>
+            <button
+              type="button"
+              onClick={() => scrollToSection('savings-estimator')}
+              className="hover:text-blue-600 transition-colors bg-transparent border-0 p-0 cursor-pointer"
+            >
+              Tax Estimator
+            </button>
+            <button
+              type="button"
+              onClick={() => scrollToSection('ca-network')}
+              className="hover:text-blue-600 transition-colors bg-transparent border-0 p-0 cursor-pointer"
+            >
               CA Network
-            </a>
+            </button>
           </nav>
 
-          {/* Clean Action Buttons */}
-          <div className="flex items-center gap-3">
+          {/* Right Header CTAs */}
+          <div className="hidden md:flex items-center gap-3">
             <button
-              onClick={() => {
-                setAuthMode('login');
-                setShowAuthModal(true);
-              }}
-              className="text-xs font-medium text-slate-600 hover:text-slate-900 px-3 py-2 rounded-lg transition-colors"
+              type="button"
+              onClick={() => setShowAuthModal(true)}
+              className="text-sm font-medium text-slate-700 hover:text-slate-900 px-3.5 py-1.5 rounded-lg hover:bg-slate-100/70 transition-colors cursor-pointer"
             >
               Sign In
             </button>
-
             <button
-              onClick={onStartOnboarding}
-              className="bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium py-2.5 px-4 rounded-xl flex items-center gap-2 transition-all active:scale-[0.98]"
+              type="button"
+              onClick={() => {
+                if (onStartOnboarding) onStartOnboarding();
+                else if (onEnterApp) onEnterApp();
+              }}
+              className="inline-flex items-center gap-1.5 px-4 py-2 bg-slate-900 text-white rounded-full text-xs font-semibold hover:bg-black transition-all shadow-sm"
             >
-              <span>Get Started</span>
+              <span>Launch OS</span>
               <ArrowRight className="w-3.5 h-3.5" />
             </button>
           </div>
-        </div>
-      </header>
 
-      {/* 2. HERO SECTION (GENEROUS WHITESPACE, HIGH-VALUE TYPOGRAPHY) */}
-      <section className="relative px-6 md:px-12 pt-20 md:pt-28 pb-20 md:pb-28 border-b border-slate-200/60 bg-white">
-        <div className="max-w-4xl mx-auto text-center space-y-8">
-          
-          {/* Subtle Monotone Pill */}
-          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-slate-100 text-slate-700 text-xs font-medium tracking-wide">
-            <span className="w-1.5 h-1.5 rounded-full bg-slate-500" />
+          {/* Mobile Hamburger */}
+          <button
+            id="hero-mobile-hamburger"
+            type="button"
+            aria-label={mobileMenuOpen ? 'Close menu' : 'Open menu'}
+            onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+            className="md:hidden flex flex-col justify-center items-center gap-[5px] w-8 h-8 focus:outline-none z-30 cursor-pointer"
+          >
+            <span
+              className={`w-6 h-[2px] bg-black transition-all duration-300 transform origin-center ${
+                mobileMenuOpen ? 'rotate-45 translate-y-[7px]' : 'rotate-0 translate-y-0'
+              }`}
+            />
+            <span
+              className={`w-6 h-[2px] bg-black transition-all duration-300 ${
+                mobileMenuOpen ? 'opacity-0' : 'opacity-100'
+              }`}
+            />
+            <span
+              className={`w-6 h-[2px] bg-black transition-all duration-300 transform origin-center ${
+                mobileMenuOpen ? '-rotate-45 -translate-y-[7px]' : 'rotate-0 translate-y-0'
+              }`}
+            />
+          </button>
+        </header>
+
+        {/* Mobile Navigation Overlay */}
+        <div
+          id="hero-mobile-overlay"
+          className={`fixed inset-0 z-20 bg-white/95 backdrop-blur-md flex flex-col justify-center px-8 gap-6 transition-opacity duration-300 md:hidden ${
+            mobileMenuOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
+          }`}
+        >
+          <button
+            type="button"
+            onClick={() => {
+              setMobileMenuOpen(false);
+              scrollToSection('overview');
+            }}
+            className="text-left text-2xl font-semibold text-slate-900 hover:text-blue-600 transition-colors bg-transparent border-0 p-0"
+          >
+            Overview
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setMobileMenuOpen(false);
+              scrollToSection('personas');
+            }}
+            className="text-left text-2xl font-semibold text-slate-900 hover:text-blue-600 transition-colors bg-transparent border-0 p-0"
+          >
+            Personas
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setMobileMenuOpen(false);
+              scrollToSection('architecture');
+            }}
+            className="text-left text-2xl font-semibold text-slate-900 hover:text-blue-600 transition-colors bg-transparent border-0 p-0"
+          >
+            Architecture
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setMobileMenuOpen(false);
+              scrollToSection('savings-estimator');
+            }}
+            className="text-left text-2xl font-semibold text-slate-900 hover:text-blue-600 transition-colors bg-transparent border-0 p-0"
+          >
+            Savings Estimator
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setMobileMenuOpen(false);
+              scrollToSection('ca-network');
+            }}
+            className="text-left text-2xl font-semibold text-slate-900 hover:text-blue-600 transition-colors bg-transparent border-0 p-0"
+          >
+            CA Network
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setMobileMenuOpen(false);
+              setShowAuthModal(true);
+            }}
+            className="text-left text-2xl font-semibold text-blue-600 underline underline-offset-4 hover:opacity-80 transition-opacity bg-transparent border-0 p-0 pt-2"
+          >
+            Sign In
+          </button>
+        </div>
+
+        {/* Hero Interactive Main Content (Cleanly Aligned to Left, Preserving Person on Right) */}
+        <main
+          id="hero-interactive-content"
+          className="relative z-10 h-full flex flex-col justify-end pb-24 md:justify-center md:pb-0 px-6 sm:px-10 md:px-14 lg:px-20 overflow-hidden"
+        >
+          <div className="max-w-xl lg:max-w-2xl relative z-10">
+            {/* Intro Tag */}
+            <div
+              id="hero-aria-intro"
+              className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-slate-900/10 backdrop-blur-md border border-slate-900/15 text-xs font-semibold text-slate-900 tracking-wide uppercase mb-4"
+            >
+              <span className="w-2 h-2 rounded-full bg-blue-600 animate-pulse" />
+              <span>A.R.I.A™ • Autonomous Tax &amp; Financial Intelligence</span>
+            </div>
+
+            {/* Typewriter Hero Statement */}
+            <p
+              id="hero-typewriter-text"
+              className="text-slate-950 font-semibold text-xl sm:text-2xl md:text-3xl leading-snug tracking-tight mb-6 min-h-[64px] sm:min-h-[72px]"
+            >
+              {displayed}
+              {!done && (
+                <span
+                  className="inline-block w-[2.5px] h-[1.05em] bg-blue-600 align-middle ml-1 animate-blink"
+                  aria-hidden="true"
+                />
+              )}
+            </p>
+
+            {/* Action Pills Container */}
+            <div
+              id="hero-action-pills"
+              className="flex flex-wrap gap-2 pt-1"
+              style={{
+                opacity: pillsVisible ? 1 : 0,
+                transform: pillsVisible ? 'translateY(0)' : 'translateY(8px)',
+                transition: 'opacity 0.4s ease, transform 0.4s ease',
+              }}
+            >
+              <button
+                type="button"
+                onClick={() => scrollToSection('personas')}
+                className="inline-flex items-center justify-center bg-white/90 backdrop-blur-md text-slate-900 border border-slate-300 rounded-full text-xs sm:text-sm font-medium px-4 py-2 hover:bg-slate-900 hover:text-white hover:border-slate-900 transition-all duration-200 cursor-pointer shadow-xs"
+              >
+                Sec 44ADA (50% Flat Tax)
+              </button>
+
+              <button
+                type="button"
+                onClick={() => scrollToSection('savings-estimator')}
+                className="inline-flex items-center justify-center bg-white/90 backdrop-blur-md text-slate-900 border border-slate-300 rounded-full text-xs sm:text-sm font-medium px-4 py-2 hover:bg-slate-900 hover:text-white hover:border-slate-900 transition-all duration-200 cursor-pointer shadow-xs"
+              >
+                Calculate Tax Savings
+              </button>
+
+              <button
+                type="button"
+                onClick={() => scrollToSection('architecture')}
+                className="inline-flex items-center justify-center bg-white/90 backdrop-blur-md text-slate-900 border border-slate-300 rounded-full text-xs sm:text-sm font-medium px-4 py-2 hover:bg-slate-900 hover:text-white hover:border-slate-900 transition-all duration-200 cursor-pointer shadow-xs"
+              >
+                GST 2B vs 3B Reconciliation
+              </button>
+
+              <button
+                type="button"
+                onClick={() => scrollToSection('ca-network')}
+                className="inline-flex items-center justify-center bg-white/90 backdrop-blur-md text-slate-900 border border-slate-300 rounded-full text-xs sm:text-sm font-medium px-4 py-2 hover:bg-slate-900 hover:text-white hover:border-slate-900 transition-all duration-200 cursor-pointer shadow-xs"
+              >
+                Connect Verified CA
+              </button>
+
+              <button
+                type="button"
+                onClick={handleCopyEmail}
+                title="Click to copy email"
+                className="inline-flex items-center justify-center bg-slate-900 text-white border border-slate-900 rounded-full text-xs sm:text-sm font-medium px-4 py-2 gap-2 hover:bg-slate-800 transition-all duration-200 cursor-pointer shadow-xs"
+              >
+                <span>
+                  {copied ? 'Copied!' : (
+                    <>
+                      Direct: <span className="underline underline-offset-2">hello@finaura.co</span>
+                    </>
+                  )}
+                </span>
+                {copied ? (
+                  <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                ) : (
+                  <Copy className="w-3.5 h-3.5 text-slate-300 shrink-0" />
+                )}
+              </button>
+            </div>
+          </div>
+
+          {/* Bottom Scroll Indicator Pill */}
+          <div className="absolute bottom-5 left-1/2 -translate-x-1/2 z-10">
+            <button
+              type="button"
+              onClick={() => scrollToSection('overview')}
+              className="inline-flex items-center gap-1.5 px-4 py-1.5 bg-white/90 hover:bg-white text-slate-800 text-xs font-semibold rounded-full backdrop-blur-md border border-slate-200 shadow-sm transition-all hover:scale-105"
+            >
+              <span>Explore Platform</span>
+              <ChevronDown className="w-3.5 h-3.5 animate-bounce text-blue-600" />
+            </button>
+          </div>
+        </main>
+
+        {/* Seamless Blend Gradient at bottom into Overview section */}
+        <div className="absolute bottom-0 left-0 right-0 h-32 bg-gradient-to-t from-white via-white/80 to-transparent pointer-events-none z-[6]" />
+      </section>
+
+      {/* 2. OVERVIEW & VALUE PROPOSITION SECTION */}
+      <section id="overview" className="relative pt-12 pb-20 md:pt-16 md:pb-28 px-4 sm:px-6 lg:px-8 overflow-hidden bg-white">
+        {/* Subtle Decorative Grid Pattern */}
+        <div className="absolute inset-0 bg-[linear-gradient(to_right,#f1f5f9_1px,transparent_1px),linear-gradient(to_bottom,#f1f5f9_1px,transparent_1px)] bg-[size:4rem_4rem] [mask-image:radial-gradient(ellipse_60%_50%_at_50%_0%,#000_70%,transparent_100%)] pointer-events-none opacity-60" />
+
+        <div className="relative max-w-5xl mx-auto text-center flex flex-col items-center">
+          {/* Target Audience Pill Badge */}
+          <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-slate-100 text-slate-800 text-xs sm:text-sm font-medium mb-8 border border-slate-200 shadow-sm">
+            <span className="w-2 h-2 rounded-full bg-blue-600" />
             <span>Built for Indian Founders, Freelancers &amp; MSMEs</span>
           </div>
 
-          {/* High-Value Headline */}
-          <h1 className="text-4xl sm:text-5xl md:text-6xl font-semibold text-slate-900 font-geist tracking-tight leading-[1.12]">
-            Business finance and compliance, <br className="hidden sm:inline" />
-            <span className="text-slate-500 font-normal">without the accounting chaos.</span>
-          </h1>
+          {/* Main Headline */}
+          <h2 className="text-3xl sm:text-5xl md:text-6xl font-bold tracking-tight text-slate-900 max-w-4xl leading-[1.14] mb-6">
+            Business finance and compliance,{' '}
+            <span className="text-slate-500 font-semibold block sm:inline">
+              without the accounting chaos.
+            </span>
+          </h2>
 
-          {/* Refined Subtitle */}
-          <p className="text-base sm:text-lg text-slate-600 max-w-2xl mx-auto leading-relaxed font-normal">
-            Finaura eliminates spreadsheets and surprise tax notices with plain-language decisions. Connect bank accounts, track GST &amp; TDS deadlines in real time, and collaborate directly with certified Chartered Accountants.
+          {/* Subheadline */}
+          <p className="text-base sm:text-lg md:text-xl text-slate-600 max-w-3xl leading-relaxed mb-10">
+            Finaura eliminates spreadsheets and surprise tax notices with plain-language decisions.
+            Connect bank accounts, track GST &amp; TDS deadlines in real time, and collaborate
+            directly with certified Chartered Accountants.
           </p>
 
-          {/* Minimalist Action Controls */}
-          <div className="pt-2 flex flex-col sm:flex-row items-center justify-center gap-3 sm:gap-4">
+          {/* Hero Action Buttons */}
+          <div className="flex flex-col sm:flex-row items-center gap-3.5 w-full sm:w-auto justify-center mb-14">
             <button
-              onClick={onStartOnboarding}
-              className="w-full sm:w-auto bg-slate-900 hover:bg-slate-800 text-white font-medium text-sm py-3 px-6 rounded-xl flex items-center justify-center gap-2 shadow-sm transition-all active:scale-[0.98]"
+              type="button"
+              onClick={() => {
+                if (onStartOnboarding) onStartOnboarding();
+                else if (onEnterApp) onEnterApp();
+              }}
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 bg-blue-600 hover:bg-blue-700 text-white text-base font-semibold px-7 py-3.5 rounded-full transition-all shadow-md hover:shadow-lg active:scale-98"
             >
               <span>Get Started Free</span>
               <ArrowRight className="w-4 h-4" />
             </button>
 
             <button
+              type="button"
               onClick={() => {
-                setAuthMode('login');
-                setShowAuthModal(true);
+                if (onEnterApp) onEnterApp('freelancer', 'Aarav Studio');
               }}
-              className="w-full sm:w-auto bg-slate-50 hover:bg-slate-100 text-slate-800 border border-slate-200 font-medium text-sm py-3 px-5 rounded-xl flex items-center justify-center gap-2 transition-all"
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-slate-100 hover:bg-slate-200 text-slate-800 text-base font-medium px-6 py-3.5 rounded-full transition-colors border border-slate-200"
             >
-              <span>Sign In / Demo Access</span>
+              <Laptop className="w-4 h-4 text-slate-600" />
+              <span>Explore Live Workspace Demo</span>
             </button>
           </div>
 
-          {/* Minimalist Key Metric Grid */}
-          <div className="pt-12 grid grid-cols-2 sm:grid-cols-4 gap-6 max-w-3xl mx-auto text-left border-t border-slate-100">
-            <div className="space-y-1">
-              <div className="text-2xl font-semibold text-slate-900 font-geist">100%</div>
-              <div className="text-xs font-medium text-slate-700">On-Time Compliance</div>
-              <p className="text-[11px] text-slate-500">Zero Section 234 interest fees</p>
+          {/* Trust Highlights */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 sm:gap-6 pt-6 border-t border-slate-100 w-full max-w-3xl text-left">
+            <div className="flex items-center gap-2.5">
+              <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+              <span className="text-xs sm:text-sm font-medium text-slate-700">100% Tax Compliant</span>
             </div>
-
-            <div className="space-y-1">
-              <div className="text-2xl font-semibold text-slate-900 font-geist">~45 sec</div>
-              <div className="text-xs font-medium text-slate-700">Daily Bookkeeping</div>
-              <p className="text-[11px] text-slate-500">1-by-1 decision approvals</p>
+            <div className="flex items-center gap-2.5">
+              <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+              <span className="text-xs sm:text-sm font-medium text-slate-700">Sec 44ADA &amp; 44AD</span>
             </div>
-
-            <div className="space-y-1">
-              <div className="text-2xl font-semibold text-slate-900 font-geist">Verified</div>
-              <div className="text-xs font-medium text-slate-700">ICAI CA Network</div>
-              <p className="text-[11px] text-slate-500">Direct human review &amp; filing</p>
+            <div className="flex items-center gap-2.5">
+              <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+              <span className="text-xs sm:text-sm font-medium text-slate-700">GST 2B vs 3B Auto-Match</span>
             </div>
-
-            <div className="space-y-1">
-              <div className="text-2xl font-semibold text-slate-900 font-geist">256-bit</div>
-              <div className="text-xs font-medium text-slate-700">Bank-Grade Privacy</div>
-              <p className="text-[11px] text-slate-500">Encrypted ledger persistence</p>
+            <div className="flex items-center gap-2.5">
+              <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+              <span className="text-xs sm:text-sm font-medium text-slate-700">ICAI Certified CAs</span>
             </div>
           </div>
         </div>
       </section>
 
-      {/* 3. SECTION: THE PROBLEM WE SOLVE (CLEAN MINIMALIST ARCHITECTURE) */}
-      <section id="what-we-solve" className="px-6 md:px-12 py-20 md:py-28 border-b border-slate-200/60 bg-white">
-        <div className="max-w-5xl mx-auto space-y-16">
-          
-          <div className="max-w-2xl space-y-3">
-            <span className="text-xs font-semibold text-slate-500 uppercase tracking-widest font-geist block">
-              The Problem
-            </span>
-            <h2 className="text-3xl sm:text-4xl font-semibold text-slate-900 font-geist tracking-tight leading-snug">
-              Why traditional accounting software fails Indian business owners
+      {/* 3. PERSONAS SECTION */}
+      <section id="personas" className="py-20 bg-slate-50 border-y border-slate-200/80 px-4 sm:px-6 lg:px-8">
+        <div className="max-w-6xl mx-auto">
+          <div className="text-center max-w-3xl mx-auto mb-12">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-100 text-blue-800 text-xs font-semibold mb-3">
+              <Compass className="w-3.5 h-3.5" />
+              <span>Tailored Operating Models</span>
+            </div>
+            <h2 className="text-3xl sm:text-4xl font-bold tracking-tight text-slate-900 mb-4">
+              Designed specifically for your business structure.
             </h2>
-            <p className="text-sm sm:text-base text-slate-600 leading-relaxed font-normal">
-              Running a business in India requires navigating over 38 annual statutory deadlines. Traditional tools were built for accountants, creating unnecessary friction for founders.
+            <p className="text-slate-600 text-base sm:text-lg">
+              Whether you are an individual consultant declaring 50% presumptive income or an MSME navigating
+              the 45-day payment rule, Finaura configures itself to your exact tax rules.
             </p>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-            
-            {/* Problem 1 */}
-            <div className="p-8 rounded-2xl bg-[#FBFBFC] border border-slate-200/80 space-y-5 flex flex-col justify-between">
-              <div className="space-y-2">
-                <span className="text-xs font-mono font-semibold text-slate-500 uppercase">01 / Penalties</span>
-                <h3 className="text-lg font-semibold text-slate-900 font-geist">Surprise Tax Penalties &amp; Interest Leaks</h3>
-                <p className="text-sm text-slate-600 leading-relaxed">
-                  Missing quarterly Advance Tax installments triggers automatic <strong>1% per month interest under Section 234B/234C</strong>. Delayed GSTR-3B filings accumulate daily late fees.
-                </p>
-              </div>
-              <div className="pt-4 border-t border-slate-200/60">
-                <span className="text-xs font-semibold text-slate-900 block mb-1">The Finaura Solution</span>
-                <p className="text-xs text-slate-600 leading-relaxed">
-                  Statutory Radar tracks deadlines in advance, calculates exact Challan 281/280 dues, and generates action plans 14 days before cutoff.
-                </p>
-              </div>
-            </div>
-
-            {/* Problem 2 */}
-            <div className="p-8 rounded-2xl bg-[#FBFBFC] border border-slate-200/80 space-y-5 flex flex-col justify-between">
-              <div className="space-y-2">
-                <span className="text-xs font-mono font-semibold text-slate-500 uppercase">02 / Tax Credits</span>
-                <h3 className="text-lg font-semibold text-slate-900 font-geist">Unclaimed GST Input Tax Credit (ITC)</h3>
-                <p className="text-sm text-slate-600 leading-relaxed">
-                  When vendors fail to file GSTR-1 promptly, their invoices do not appear in your GSTR-2B. Businesses lose an average of <strong>₹40,000 to ₹1.5 Lakhs annually</strong> in unclaimed tax credits.
-                </p>
-              </div>
-              <div className="pt-4 border-t border-slate-200/60">
-                <span className="text-xs font-semibold text-slate-900 block mb-1">The Finaura Solution</span>
-                <p className="text-xs text-slate-600 leading-relaxed">
-                  Automated GSTR-2B reconciliation instantly flags missing vendor uploads and generates pre-composed WhatsApp &amp; email follow-ups.
-                </p>
-              </div>
-            </div>
-
-            {/* Problem 3 */}
-            <div className="p-8 rounded-2xl bg-[#FBFBFC] border border-slate-200/80 space-y-5 flex flex-col justify-between">
-              <div className="space-y-2">
-                <span className="text-xs font-mono font-semibold text-slate-500 uppercase">03 / Jargon</span>
-                <h3 className="text-lg font-semibold text-slate-900 font-geist">Spreadsheet Jargon &amp; Ledger Confusion</h3>
-                <p className="text-sm text-slate-600 leading-relaxed">
-                  Founders are forced to learn debit and credit conventions, chart of accounts codes, and journal vouchers instead of building their business.
-                </p>
-              </div>
-              <div className="pt-4 border-t border-slate-200/60">
-                <span className="text-xs font-semibold text-slate-900 block mb-1">The Finaura Solution</span>
-                <p className="text-xs text-slate-600 leading-relaxed">
-                  1-by-1 Guided Decision Cards explain <em>"Why am I seeing this?"</em> and <em>"What happens next?"</em> so you approve entries in seconds.
-                </p>
-              </div>
-            </div>
-
-            {/* Problem 4 */}
-            <div className="p-8 rounded-2xl bg-[#FBFBFC] border border-slate-200/80 space-y-5 flex flex-col justify-between">
-              <div className="space-y-2">
-                <span className="text-xs font-mono font-semibold text-slate-500 uppercase">04 / Collaboration</span>
-                <h3 className="text-lg font-semibold text-slate-900 font-geist">Unresponsive CA Communications</h3>
-                <p className="text-sm text-slate-600 leading-relaxed">
-                  Sending zip archives and fragmented WhatsApp photos to accountants leads to last-minute rush filing, unexpected billing spikes, and zero advisory.
-                </p>
-              </div>
-              <div className="pt-4 border-t border-slate-200/60">
-                <span className="text-xs font-semibold text-slate-900 block mb-1">The Finaura Solution</span>
-                <p className="text-xs text-slate-600 leading-relaxed">
-                  Integrated CA Workroom with transparent milestone pricing, live ledger access, and 1-click video consultations with verified ICAI partners.
-                </p>
-              </div>
-            </div>
-
-          </div>
-        </div>
-      </section>
-
-      {/* 4. SECTION: WHY CHOOSE FINAURA (4 PILLARS WITH AMPLE SPACE) */}
-      <section id="why-finaura" className="px-6 md:px-12 py-20 md:py-28 border-b border-slate-200/60 bg-[#FBFBFC]">
-        <div className="max-w-5xl mx-auto space-y-16">
-          
-          <div className="max-w-2xl space-y-3">
-            <span className="text-xs font-semibold text-slate-500 uppercase tracking-widest font-geist block">
-              Core Architecture
-            </span>
-            <h2 className="text-3xl sm:text-4xl font-semibold text-slate-900 font-geist tracking-tight leading-snug">
-              Engineered for clarity, speed, and accuracy
-            </h2>
-            <p className="text-sm sm:text-base text-slate-600 leading-relaxed font-normal">
-              Four architectural principles that transform financial management into a quiet, proactive command center.
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-            
-            <div className="p-6 rounded-2xl bg-white border border-slate-200/80 space-y-4 flex flex-col justify-between">
-              <div className="space-y-2">
-                <div className="w-8 h-8 rounded-lg bg-slate-100 flex items-center justify-center text-slate-800 mb-3">
-                  <Check className="w-4 h-4" />
-                </div>
-                <h3 className="text-base font-semibold text-slate-900 font-geist">Zero Jargon</h3>
-                <p className="text-xs text-slate-600 leading-relaxed">
-                  Every metric and notification is explained in simple language with contextual tooltips and clear next steps.
-                </p>
-              </div>
-              <span className="text-[11px] font-medium text-slate-900 flex items-center gap-1 pt-3 border-t border-slate-100">
-                1-Click Approvals <ChevronRight className="w-3 h-3 text-slate-400" />
-              </span>
-            </div>
-
-            <div className="p-6 rounded-2xl bg-white border border-slate-200/80 space-y-4 flex flex-col justify-between">
-              <div className="space-y-2">
-                <div className="w-8 h-8 rounded-lg bg-slate-100 flex items-center justify-center text-slate-800 mb-3">
-                  <Clock className="w-4 h-4" />
-                </div>
-                <h3 className="text-base font-semibold text-slate-900 font-geist">Automated Tax Clock</h3>
-                <p className="text-xs text-slate-600 leading-relaxed">
-                  Active calendar tracking GSTR-1, GSTR-3B, TDS Challan 281, and Advance Tax installments automatically.
-                </p>
-              </div>
-              <span className="text-[11px] font-medium text-slate-900 flex items-center gap-1 pt-3 border-t border-slate-100">
-                Zero Late Penalties <ChevronRight className="w-3 h-3 text-slate-400" />
-              </span>
-            </div>
-
-            <div className="p-6 rounded-2xl bg-white border border-slate-200/80 space-y-4 flex flex-col justify-between">
-              <div className="space-y-2">
-                <div className="w-8 h-8 rounded-lg bg-slate-100 flex items-center justify-center text-slate-800 mb-3">
-                  <Sparkles className="w-4 h-4" />
-                </div>
-                <h3 className="text-base font-semibold text-slate-900 font-geist">Financial Foresight</h3>
-                <p className="text-xs text-slate-600 leading-relaxed">
-                  Proactive anomaly detection flagging expense spikes, burn rate increases, and margin shifts before runway is impacted.
-                </p>
-              </div>
-              <span className="text-[11px] font-medium text-slate-900 flex items-center gap-1 pt-3 border-t border-slate-100">
-                Ask Finaura AI <ChevronRight className="w-3 h-3 text-slate-400" />
-              </span>
-            </div>
-
-            <div className="p-6 rounded-2xl bg-white border border-slate-200/80 space-y-4 flex flex-col justify-between">
-              <div className="space-y-2">
-                <div className="w-8 h-8 rounded-lg bg-slate-100 flex items-center justify-center text-slate-800 mb-3">
-                  <UserCheck className="w-4 h-4" />
-                </div>
-                <h3 className="text-base font-semibold text-slate-900 font-geist">Verified CA Network</h3>
-                <p className="text-xs text-slate-600 leading-relaxed">
-                  Direct access to ICAI practitioners for statutory audits, Section 80-IAC certifications, and tax notices.
-                </p>
-              </div>
-              <span className="text-[11px] font-medium text-slate-900 flex items-center gap-1 pt-3 border-t border-slate-100">
-                Fixed Deliverables <ChevronRight className="w-3 h-3 text-slate-400" />
-              </span>
-            </div>
-
-          </div>
-        </div>
-      </section>
-
-      {/* 5. SECTION: TAILORED PERSONA BLUEPRINTS */}
-      <section id="personas" className="px-6 md:px-12 py-20 md:py-28 border-b border-slate-200/60 bg-white">
-        <div className="max-w-5xl mx-auto space-y-12">
-          
-          <div className="max-w-2xl space-y-3">
-            <span className="text-xs font-semibold text-slate-500 uppercase tracking-widest font-geist block">
-              Tailored Blueprints
-            </span>
-            <h2 className="text-3xl sm:text-4xl font-semibold text-slate-900 font-geist tracking-tight leading-snug">
-              Calibrated to your exact business model
-            </h2>
-            <p className="text-sm sm:text-base text-slate-600 leading-relaxed font-normal">
-              Finaura configures its dashboard, tax algorithms, and statutory alerts based on your archetype.
-            </p>
-          </div>
-
-          {/* Minimalist Segmented Tabs */}
-          <div className="flex flex-wrap items-center gap-1.5 p-1 bg-slate-100 rounded-xl max-w-xl">
-            {(['startup', 'freelancer', 'msme', 'agency'] as UserPersona[]).map((p) => {
-              const isActive = selectedPersona === p;
+          {/* Persona Tab Switcher */}
+          <div className="flex flex-wrap justify-center gap-2 mb-10">
+            {(
+              [
+                { id: 'freelancer', label: 'Freelancers & Creators', icon: Laptop },
+                { id: 'startup', label: 'Tech & SaaS Startups', icon: Zap },
+                { id: 'msme', label: 'MSMEs & Retail Traders', icon: Building },
+                { id: 'agency', label: 'Agencies & Studios', icon: Briefcase },
+              ] as const
+            ).map((tab) => {
+              const Icon = tab.icon;
+              const isSelected = selectedPersona === tab.id;
               return (
                 <button
-                  key={p}
-                  onClick={() => setSelectedPersona(p)}
-                  className={`flex-1 min-w-[110px] py-2 px-3 rounded-lg text-xs font-medium transition-all text-center ${
-                    isActive
-                      ? 'bg-white text-slate-900 shadow-sm font-semibold'
-                      : 'text-slate-600 hover:text-slate-900'
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setSelectedPersona(tab.id)}
+                  className={`inline-flex items-center gap-2 px-5 py-3 rounded-2xl text-sm font-semibold transition-all cursor-pointer ${
+                    isSelected
+                      ? 'bg-blue-600 text-white shadow-md scale-102'
+                      : 'bg-white text-slate-700 hover:bg-slate-100 border border-slate-200'
                   }`}
                 >
-                  {p === 'startup' ? 'Tech Startup' : p === 'freelancer' ? 'Freelancer' : p === 'msme' ? 'Agency / Studio' : 'D2C Brand'}
+                  <Icon className={`w-4 h-4 ${isSelected ? 'text-white' : 'text-slate-500'}`} />
+                  <span>{tab.label}</span>
                 </button>
               );
             })}
           </div>
 
-          {/* Persona Card Detail */}
-          {(() => {
-            const current = personasData[selectedPersona];
-            return (
-              <div className="p-8 rounded-2xl bg-[#FBFBFC] border border-slate-200/80 space-y-8">
-                
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-slate-200/60">
-                  <div>
-                    <div className="flex items-center gap-2.5">
-                      <h3 className="text-xl font-semibold text-slate-900 font-geist">
-                        {current.title}
-                      </h3>
-                      <span className="text-[10px] font-mono font-medium px-2 py-0.5 bg-slate-200/80 text-slate-800 rounded">
-                        {current.statutorySection}
-                      </span>
-                    </div>
-                    <p className="text-xs sm:text-sm text-slate-600 mt-1">
-                      {current.tagline}
-                    </p>
+          {/* Selected Persona Showcase Card */}
+          <div className="bg-white rounded-3xl border border-slate-200 p-6 sm:p-10 shadow-sm transition-all">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+              {/* Left Column: Details & Key Features */}
+              <div className="lg:col-span-7 space-y-6">
+                <div>
+                  <span className="text-xs font-bold uppercase tracking-wider text-blue-600">
+                    Active Persona Profile
+                  </span>
+                  <h3 className="text-2xl sm:text-3xl font-bold text-slate-900 mt-1">
+                    {currentPersonaData.title}
+                  </h3>
+                  <p className="text-slate-600 font-medium text-base mt-2">
+                    {currentPersonaData.tagline}
+                  </p>
+                </div>
+
+                <div className="bg-amber-50/70 border border-amber-200/80 rounded-2xl p-4 text-xs sm:text-sm text-amber-900">
+                  <div className="font-semibold flex items-center gap-1.5 text-amber-800 mb-1">
+                    <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
+                    <span>The Struggle Today</span>
                   </div>
+                  <p>{currentPersonaData.painPoint}</p>
+                </div>
+
+                <div className="space-y-3">
+                  <h4 className="text-xs font-bold text-slate-900 uppercase tracking-wider">
+                    How Finaura Automates It:
+                  </h4>
+                  <ul className="space-y-2.5">
+                    {currentPersonaData.keyFeatures.map((feat, idx) => (
+                      <li key={idx} className="flex items-start gap-2.5 text-sm text-slate-700">
+                        <CheckCircle2 className="w-4 h-4 text-emerald-600 mt-0.5 shrink-0" />
+                        <span>{feat}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+
+                <div className="pt-2 flex flex-wrap items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (onEnterApp) {
+                        onEnterApp(selectedPersona, currentPersonaData.demoBusinessName);
+                      }
+                    }}
+                    className="inline-flex items-center gap-2 bg-slate-900 hover:bg-black text-white text-sm font-semibold px-5 py-2.5 rounded-full transition-all shadow-sm"
+                  >
+                    <span>Launch {currentPersonaData.title} Workspace</span>
+                    <ArrowRight className="w-4 h-4" />
+                  </button>
 
                   <button
-                    onClick={() => handleLaunchDemoWithPersona(selectedPersona)}
-                    className="bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium py-2.5 px-4 rounded-xl flex items-center gap-1.5 transition-all self-start sm:self-auto"
+                    type="button"
+                    onClick={() => {
+                      if (onStartOnboarding) onStartOnboarding();
+                    }}
+                    className="text-xs font-semibold text-blue-600 hover:text-blue-700 underline underline-offset-4"
                   >
-                    <span>Preview {selectedPersona.toUpperCase()} Workspace</span>
-                    <ArrowRight className="w-3.5 h-3.5" />
+                    Setup my custom profile &rarr;
                   </button>
                 </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-                  <div className="space-y-2">
-                    <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider block">
-                      The Daily Friction
-                    </span>
-                    <p className="text-xs sm:text-sm text-slate-700 leading-relaxed bg-white p-5 rounded-xl border border-slate-200/60">
-                      {current.painPoint}
-                    </p>
-                  </div>
-
-                  <div className="space-y-2">
-                    <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider block">
-                      The Finaura Transformation
-                    </span>
-                    <p className="text-xs sm:text-sm text-slate-700 leading-relaxed bg-white p-5 rounded-xl border border-slate-200/60">
-                      {current.finauraAdvantage}
-                    </p>
-                  </div>
-                </div>
-
-                <div className="pt-2">
-                  <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider block mb-3">
-                    Included Modules
-                  </span>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    {current.keyFeatures.map((feat, idx) => (
-                      <div key={idx} className="flex items-center gap-2.5 text-xs text-slate-700 bg-white p-3 rounded-xl border border-slate-200/60">
-                        <Check className="w-3.5 h-3.5 text-slate-900 shrink-0" />
-                        <span>{feat}</span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-
               </div>
-            );
-          })()}
 
+              {/* Right Column: Live Metric Snapshot Card */}
+              <div className="lg:col-span-5 bg-gradient-to-br from-slate-900 to-slate-800 text-white rounded-2xl p-6 sm:p-8 flex flex-col justify-between space-y-6 shadow-md">
+                <div>
+                  <div className="flex items-center justify-between text-slate-400 text-xs font-semibold mb-4">
+                    <span>FINAURA INTELLIGENCE ENGINE</span>
+                    <span className="inline-flex items-center gap-1 text-emerald-400">
+                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping" />
+                      Live Reconciled
+                    </span>
+                  </div>
+
+                  <div className="space-y-1 mb-6">
+                    <span className="text-3xl sm:text-4xl font-extrabold text-white">
+                      {currentPersonaData.stat}
+                    </span>
+                    <p className="text-xs sm:text-sm text-slate-300">
+                      {currentPersonaData.statLabel}
+                    </p>
+                  </div>
+
+                  <div className="space-y-3 pt-4 border-t border-slate-700/80 text-xs text-slate-300">
+                    <div className="flex justify-between items-center">
+                      <span className="text-slate-400">Demo Entity:</span>
+                      <span className="font-semibold text-white truncate max-w-[180px]">
+                        {currentPersonaData.demoBusinessName}
+                      </span>
+                    </div>
+                    <div className="flex justify-between items-center">
+                      <span className="text-slate-400">Audit Status:</span>
+                      <span className="text-emerald-400 font-semibold">100% Notice-Proof</span>
+                    </div>
+                    <div className="flex justify-between items-center">
+                      <span className="text-slate-400">CA Verified:</span>
+                      <span className="text-blue-400 font-semibold">Priya Sharma &amp; Associates (FCA)</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="bg-slate-800/80 rounded-xl p-3 border border-slate-700 text-xs text-slate-300 flex items-center justify-between">
+                  <span>Try interactive demo directly</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (onEnterApp) {
+                        onEnterApp(selectedPersona, currentPersonaData.demoBusinessName);
+                      }
+                    }}
+                    className="text-xs font-bold text-white bg-blue-600 hover:bg-blue-500 px-3 py-1.5 rounded-lg transition-colors"
+                  >
+                    Open
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
       </section>
 
-      {/* 6. INTERACTIVE TAX & SAVINGS ESTIMATOR (CLEAN ROI) */}
-      <section id="estimator" className="px-6 md:px-12 py-20 md:py-28 border-b border-slate-200/60 bg-[#FBFBFC]">
-        <div className="max-w-4xl mx-auto space-y-12">
-          
-          <div className="text-center space-y-3 max-w-2xl mx-auto">
-            <span className="text-xs font-semibold text-slate-500 uppercase tracking-widest font-geist block">
-              ROI &amp; Savings Calculator
-            </span>
-            <h2 className="text-3xl sm:text-4xl font-semibold text-slate-900 font-geist tracking-tight leading-snug">
-              Calculate your time and tax savings
-            </h2>
-            <p className="text-sm text-slate-600 leading-relaxed font-normal">
-              Adjust your estimated turnover to simulate tax optimization benefits, avoided interest penalties, and hours recovered each month.
+      {/* 4. THE PROBLEM SECTION */}
+      <section id="the-problem" className="py-20 px-4 sm:px-6 lg:px-8 max-w-6xl mx-auto">
+        <div className="text-center max-w-3xl mx-auto mb-16">
+          <span className="text-xs font-bold text-rose-600 uppercase tracking-wider">The Problem</span>
+          <h2 className="text-3xl sm:text-4xl font-bold tracking-tight text-slate-900 mt-2 mb-4">
+            Indian tax compliance is broken for modern builders.
+          </h2>
+          <p className="text-slate-600 text-base sm:text-lg">
+            Spreadsheets break, traditional accounting software is built for 1995 desktop computers, and
+            tax notices arrive 18 months late with crippling interest penalties.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm">
+            <div className="w-10 h-10 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center font-bold mb-4">
+              <AlertTriangle className="w-5 h-5" />
+            </div>
+            <h3 className="text-lg font-bold text-slate-900 mb-2">Unmatched GSTR-2B Losses</h3>
+            <p className="text-sm text-slate-600 leading-relaxed">
+              When your vendors fail to upload invoices on time, you lose Input Tax Credit (ITC). Most
+              businesses forfeit ₹40,000+ each quarter without ever noticing.
             </p>
           </div>
 
-          <div className="bg-white rounded-2xl border border-slate-200/80 p-8 md:p-10 space-y-8 shadow-sm">
-            
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-8">
-              
-              {/* Turnover slider */}
-              <div className="space-y-3">
-                <div className="flex justify-between items-baseline">
-                  <label className="text-xs font-semibold text-slate-900">Annual Business Turnover</label>
-                  <span className="text-base font-semibold text-slate-900 font-geist">₹{estTurnover} Lakhs</span>
+          <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm">
+            <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center font-bold mb-4">
+              <Clock className="w-5 h-5" />
+            </div>
+            <h3 className="text-lg font-bold text-slate-900 mb-2">Section 234B &amp; 234C Interest</h3>
+            <p className="text-sm text-slate-600 leading-relaxed">
+              Missing the 4 quarterly Advance Tax installments triggers mandatory 1% per month penal
+              interest. Finaura forecasts your exact tax liability before each deadline.
+            </p>
+          </div>
+
+          <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm">
+            <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center font-bold mb-4">
+              <FileSpreadsheet className="w-5 h-5" />
+            </div>
+            <h3 className="text-lg font-bold text-slate-900 mb-2">Spreadsheet Blackbox</h3>
+            <p className="text-sm text-slate-600 leading-relaxed">
+              Bank statements in PDF, bills in email attachments, and TDS certificates in TRACES. Reconciling
+              them manually burns 20 hours every month.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      {/* 5. ARCHITECTURE SECTION */}
+      <section id="architecture" className="py-20 bg-slate-900 text-white px-4 sm:px-6 lg:px-8">
+        <div className="max-w-6xl mx-auto">
+          <div className="text-center max-w-3xl mx-auto mb-16">
+            <span className="text-xs font-bold text-blue-400 uppercase tracking-wider">Architecture</span>
+            <h2 className="text-3xl sm:text-4xl font-bold tracking-tight mt-2 mb-4">
+              The 4-Layer Financial OS Engine
+            </h2>
+            <p className="text-slate-400 text-base sm:text-lg">
+              How Finaura bridges your real bank feeds with tax compliance and CA audit signoffs.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
+            <div className="bg-slate-800/80 border border-slate-700 rounded-2xl p-6">
+              <span className="text-xs font-bold text-blue-400 block mb-3">01 / INGESTION</span>
+              <h3 className="text-lg font-bold text-white mb-2">Account Aggregator Feeds</h3>
+              <p className="text-xs text-slate-300 leading-relaxed">
+                Connect HDFC, ICICI, SBI, Razorpay &amp; Stripe. Encrypted, read-only transaction streaming.
+              </p>
+            </div>
+
+            <div className="bg-slate-800/80 border border-slate-700 rounded-2xl p-6">
+              <span className="text-xs font-bold text-blue-400 block mb-3">02 / TAX RULES</span>
+              <h3 className="text-lg font-bold text-white mb-2">Deterministic Engine</h3>
+              <p className="text-xs text-slate-300 leading-relaxed">
+                Hardcoded compliance rules for GST 1/3B, TDS Sections 194C/J/I/H, and 44ADA Presumptive thresholds.
+              </p>
+            </div>
+
+            <div className="bg-slate-800/80 border border-slate-700 rounded-2xl p-6">
+              <span className="text-xs font-bold text-blue-400 block mb-3">03 / AI EXPLAINER</span>
+              <h3 className="text-lg font-bold text-white mb-2">Plain English Copilot</h3>
+              <p className="text-xs text-slate-300 leading-relaxed">
+                Translates cryptic tax jargon into clear, actionable business choices with &ldquo;Explain Why&rdquo; context.
+              </p>
+            </div>
+
+            <div className="bg-slate-800/80 border border-slate-700 rounded-2xl p-6">
+              <span className="text-xs font-bold text-blue-400 block mb-3">04 / CA ESCROW</span>
+              <h3 className="text-lg font-bold text-white mb-2">ICAI Audit Verification</h3>
+              <p className="text-xs text-slate-300 leading-relaxed">
+                Direct handoff to certified Chartered Accountants with workpaper export to Tally &amp; ITD portal.
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* 6. SAVINGS ESTIMATOR SECTION */}
+      <section id="savings-estimator" className="py-20 px-4 sm:px-6 lg:px-8 max-w-5xl mx-auto">
+        <div className="bg-gradient-to-br from-blue-50 to-indigo-50/50 border border-blue-200/70 rounded-3xl p-6 sm:p-10">
+          <div className="text-center max-w-2xl mx-auto mb-10">
+            <span className="text-xs font-bold text-blue-600 uppercase tracking-wider">
+              Interactive Estimator
+            </span>
+            <h2 className="text-3xl font-bold text-slate-900 mt-1 mb-2">
+              Calculate your tax &amp; time savings.
+            </h2>
+            <p className="text-slate-600 text-sm">
+              See what you could save by switching from standard accounting chaos to Finaura&apos;s guided rules.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-8 items-center">
+            {/* Sliders and Controls */}
+            <div className="space-y-6 bg-white p-6 rounded-2xl border border-blue-100 shadow-sm">
+              <div>
+                <div className="flex justify-between items-center mb-2">
+                  <label className="text-xs font-bold text-slate-700">Annual Gross Turnover:</label>
+                  <span className="text-sm font-bold text-blue-600">₹{annualTurnoverLakhs} Lakhs</span>
                 </div>
                 <input
                   type="range"
-                  min="5"
-                  max="200"
-                  step="5"
-                  value={estTurnover}
-                  onChange={(e) => setEstTurnover(Number(e.target.value))}
-                  className="w-full h-2 bg-slate-100 rounded-lg appearance-none cursor-pointer accent-slate-900"
+                  min="6"
+                  max="120"
+                  step="2"
+                  value={annualTurnoverLakhs}
+                  onChange={(e) => setAnnualTurnoverLakhs(Number(e.target.value))}
+                  className="w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-blue-600"
                 />
-                <div className="flex justify-between text-[10px] text-slate-400 font-mono">
-                  <span>₹5 Lakhs</span>
-                  <span>₹1 Crore</span>
-                  <span>₹2 Crore</span>
+                <div className="flex justify-between text-[10px] text-slate-500 mt-1">
+                  <span>₹6L (Freelancer)</span>
+                  <span>₹50L (44ADA Cap)</span>
+                  <span>₹1.2Cr+ (MSME)</span>
                 </div>
               </div>
 
-              {/* Entity Type */}
-              <div className="space-y-2">
-                <label className="text-xs font-semibold text-slate-900 block">Business Entity Structure</label>
-                <select
-                  value={estBusinessType}
-                  onChange={(e) => setEstBusinessType(e.target.value as BusinessType)}
-                  className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-900 focus:outline-none focus:border-slate-900"
-                >
-                  <option value="proprietorship">Sole Proprietorship (Section 44AD/44ADA)</option>
-                  <option value="llp">Limited Liability Partnership (LLP)</option>
-                  <option value="pvt_ltd">Private Limited Company (Pvt Ltd)</option>
-                  <option value="partnership">Partnership Firm</option>
-                </select>
-              </div>
-
-            </div>
-
-            {/* Calculations Output */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 pt-6 border-t border-slate-100 text-left">
-              <div className="space-y-1">
-                <span className="text-xs text-slate-500 font-medium block">Estimated Tax Savings</span>
-                <div className="text-2xl font-semibold text-slate-900 font-geist">₹{estimatedTaxSavings}L <span className="text-xs text-slate-400 font-normal">/ year</span></div>
-                <p className="text-[11px] text-slate-500">Via optimum expense deductions</p>
-              </div>
-
-              <div className="space-y-1">
-                <span className="text-xs text-slate-500 font-medium block">Penalty Risks Avoided</span>
-                <div className="text-2xl font-semibold text-slate-900 font-geist">₹{estimatedPenaltyRiskAvoided.toLocaleString('en-IN')}</div>
-                <p className="text-[11px] text-slate-500">Section 234 &amp; GST late fees</p>
-              </div>
-
-              <div className="space-y-1">
-                <span className="text-xs text-slate-500 font-medium block">Time Recovered</span>
-                <div className="text-2xl font-semibold text-slate-900 font-geist">{estimatedHoursSaved} hrs <span className="text-xs text-slate-400 font-normal">/ month</span></div>
-                <p className="text-[11px] text-slate-500">Automated ledger reconciliation</p>
+              <div>
+                <label className="text-xs font-bold text-slate-700 block mb-2">Business Activity:</label>
+                <div className="grid grid-cols-3 gap-2">
+                  {[
+                    { id: 'service', label: 'Services / UX / Tech' },
+                    { id: 'tech', label: 'SaaS / Product' },
+                    { id: 'trading', label: 'Trading / Retail' },
+                  ].map((b) => (
+                    <button
+                      key={b.id}
+                      type="button"
+                      onClick={() => setBusinessType(b.id as any)}
+                      className={`text-xs font-semibold p-2.5 rounded-xl border transition-all ${
+                        businessType === b.id
+                          ? 'bg-blue-600 text-white border-blue-600 shadow-xs'
+                          : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+                      }`}
+                    >
+                      {b.label}
+                    </button>
+                  ))}
+                </div>
               </div>
             </div>
 
-            <div className="text-center pt-2">
+            {/* Results Snapshot */}
+            <div className="bg-slate-900 text-white p-6 sm:p-8 rounded-2xl flex flex-col justify-between space-y-6 shadow-md">
+              <div>
+                <span className="text-xs font-bold text-blue-400 uppercase tracking-wider">
+                  Estimated Annual Benefit
+                </span>
+                <div className="mt-3">
+                  <span className="text-4xl font-extrabold text-white">
+                    ₹{estimatedTaxSaved.toLocaleString('en-IN')}
+                  </span>
+                  <p className="text-xs text-slate-300 mt-1">
+                    Potential tax deduction savings under optimized Section 44ADA / 44AD presumptive rules.
+                  </p>
+                </div>
+              </div>
+
+              <div className="pt-4 border-t border-slate-800 grid grid-cols-2 gap-4 text-xs">
+                <div>
+                  <span className="text-slate-400 block">Hours Saved:</span>
+                  <span className="text-base font-bold text-emerald-400">~{hoursSavedPerMonth} hrs/mo</span>
+                </div>
+                <div>
+                  <span className="text-slate-400 block">Audit Penalty Risk:</span>
+                  <span className="text-base font-bold text-emerald-400">0% Guarantee</span>
+                </div>
+              </div>
+
               <button
-                onClick={onStartOnboarding}
-                className="bg-slate-900 hover:bg-slate-800 text-white font-medium text-xs py-3 px-6 rounded-xl inline-flex items-center gap-2 transition-all active:scale-[0.98]"
+                type="button"
+                onClick={() => {
+                  if (onEnterApp) onEnterApp();
+                }}
+                className="w-full bg-blue-600 hover:bg-blue-500 text-white font-semibold text-xs py-3 rounded-xl transition-all text-center"
               >
-                <span>Unlock These Benefits With 2-Min Setup</span>
-                <ArrowRight className="w-3.5 h-3.5" />
+                Claim this Setup in Finaura &rarr;
               </button>
             </div>
-
           </div>
         </div>
       </section>
 
-      {/* 7. SECTION: CERTIFIED CA MARKETPLACE OVERVIEW */}
-      <section id="ca-network" className="px-6 md:px-12 py-20 md:py-28 border-b border-slate-200/60 bg-white">
-        <div className="max-w-5xl mx-auto space-y-16">
-          
-          <div className="max-w-2xl space-y-3">
-            <span className="text-xs font-semibold text-slate-500 uppercase tracking-widest font-geist block">
-              Human In The Loop
+      {/* 7. CA NETWORK SECTION */}
+      <section id="ca-network" className="py-20 bg-slate-50 border-t border-slate-200 px-4 sm:px-6 lg:px-8">
+        <div className="max-w-6xl mx-auto">
+          <div className="text-center max-w-3xl mx-auto mb-16">
+            <span className="text-xs font-bold text-emerald-600 uppercase tracking-wider">
+              On-Demand CA Network
             </span>
-            <h2 className="text-3xl sm:text-4xl font-semibold text-slate-900 font-geist tracking-tight leading-snug">
-              Verified ICAI Chartered Accountants on demand
+            <h2 className="text-3xl sm:text-4xl font-bold tracking-tight text-slate-900 mt-2 mb-4">
+              Collaborate directly with certified Chartered Accountants.
             </h2>
-            <p className="text-sm sm:text-base text-slate-600 leading-relaxed font-normal">
-              Software automates routine data ingestion and calculations; certified CAs handle strategic tax advisory, annual audits, and statutory representation.
+            <p className="text-slate-600 text-base sm:text-lg">
+              Never get stuck on tricky tax laws. Book an instant 30-minute advisory video call or have
+              a dedicated CA review your books before every GST deadline.
             </p>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
-            
-            <div className="p-6 rounded-2xl bg-[#FBFBFC] border border-slate-200/80 space-y-3 flex flex-col justify-between">
-              <div className="space-y-2">
-                <span className="text-xs font-semibold text-slate-900 font-geist block">30-Min Strategic Advisory</span>
-                <p className="text-xs text-slate-600 leading-relaxed">
-                  Connect with a specialist CA for equity restructuring, foreign remittance LUT verification, or Section 80-IAC filings.
-                </p>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            {[
+              {
+                name: 'Priya Sharma, FCA',
+                firm: 'Sharma & Associates',
+                experience: '12+ Yrs Experience',
+                speciality: 'SaaS Cross-border Invoicing & GST LUT',
+                rating: '4.9 ★ (140+ reviews)',
+              },
+              {
+                name: 'Rajesh K. Mehta, CA',
+                firm: 'Mehta Tax Advisory',
+                experience: '8+ Yrs Experience',
+                speciality: 'MSME Section 43B(h) & GSTR-9 Annual Filing',
+                rating: '5.0 ★ (98 reviews)',
+              },
+              {
+                name: 'Ananya Deshmukh, ACA',
+                firm: 'VentureBooks Advisors',
+                experience: '6+ Yrs Experience',
+                speciality: 'Freelancers Sec 44ADA & 26AS Reconciliation',
+                rating: '4.9 ★ (210+ reviews)',
+              },
+            ].map((ca, idx) => (
+              <div key={idx} className="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm flex flex-col justify-between">
+                <div>
+                  <div className="flex items-center gap-3 mb-4">
+                    <div className="w-11 h-11 rounded-full bg-blue-100 text-blue-700 flex items-center justify-center font-bold text-sm">
+                      {ca.name.slice(0, 2)}
+                    </div>
+                    <div>
+                      <h3 className="font-bold text-slate-900 text-sm">{ca.name}</h3>
+                      <p className="text-xs text-slate-500">{ca.firm}</p>
+                    </div>
+                  </div>
+                  <span className="inline-block text-[11px] font-semibold bg-emerald-50 text-emerald-700 px-2.5 py-0.5 rounded-full mb-3">
+                    {ca.experience}
+                  </span>
+                  <p className="text-xs text-slate-600 mb-4">{ca.speciality}</p>
+                </div>
+                <div className="pt-4 border-t border-slate-100 flex items-center justify-between">
+                  <span className="text-xs font-bold text-slate-800">{ca.rating}</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (onEnterApp) onEnterApp();
+                    }}
+                    className="text-xs font-bold text-blue-600 hover:text-blue-700"
+                  >
+                    Consult Now &rarr;
+                  </button>
+                </div>
               </div>
-              <span className="text-xs font-semibold text-slate-900 pt-3 border-t border-slate-200/60 font-mono">
-                ₹1,499 / session
-              </span>
-            </div>
-
-            <div className="p-6 rounded-2xl bg-[#FBFBFC] border border-slate-200/80 space-y-3 flex flex-col justify-between">
-              <div className="space-y-2">
-                <span className="text-xs font-semibold text-slate-900 font-geist block">Annual Return Filing</span>
-                <p className="text-xs text-slate-600 leading-relaxed">
-                  Your CA reviews your Finaura ledger, validates GST/TDS offsets, prepares balance sheets, and signs off on ITR-3/ITR-6 forms.
-                </p>
-              </div>
-              <span className="text-xs font-semibold text-slate-900 pt-3 border-t border-slate-200/60 font-mono">
-                Milestone Escrow
-              </span>
-            </div>
-
-            <div className="p-6 rounded-2xl bg-[#FBFBFC] border border-slate-200/80 space-y-3 flex flex-col justify-between">
-              <div className="space-y-2">
-                <span className="text-xs font-semibold text-slate-900 font-geist block">Notice Defense Support</span>
-                <p className="text-xs text-slate-600 leading-relaxed">
-                  Received a Section 143(1) intimation or GST mismatch notice? Dedicated CAs draft compliant responses in your workspace.
-                </p>
-              </div>
-              <span className="text-xs font-semibold text-slate-900 pt-3 border-t border-slate-200/60 font-mono">
-                48-Hour SLA
-              </span>
-            </div>
-
+            ))}
           </div>
         </div>
       </section>
 
-      {/* 8. 3-STEP JOURNEY (CLEAN MINIMAL STEPPER) */}
-      <section className="px-6 md:px-12 py-20 md:py-28 border-b border-slate-200/60 bg-[#FBFBFC]">
-        <div className="max-w-4xl mx-auto text-center space-y-12">
-          
-          <div className="space-y-3">
-            <span className="text-xs font-semibold text-slate-500 uppercase tracking-widest font-geist block">
-              Getting Started
-            </span>
-            <h2 className="text-3xl sm:text-4xl font-semibold text-slate-900 font-geist tracking-tight">
-              Get 100% tax compliant in under 5 minutes
-            </h2>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 text-left">
-            <div className="bg-white p-6 rounded-2xl border border-slate-200/80 space-y-2">
-              <span className="text-xs font-mono font-bold text-slate-400 block">01</span>
-              <h3 className="text-sm font-semibold text-slate-900">Select Business Persona</h3>
-              <p className="text-xs text-slate-600 leading-relaxed">
-                Provide your entity type, GST status, and state to calibrate statutory rules and thresholds.
-              </p>
-            </div>
-
-            <div className="bg-white p-6 rounded-2xl border border-slate-200/80 space-y-2">
-              <span className="text-xs font-mono font-bold text-slate-400 block">02</span>
-              <h3 className="text-sm font-semibold text-slate-900">Upload Statement / Bills</h3>
-              <p className="text-xs text-slate-600 leading-relaxed">
-                Our parser categorizes transactions, computes Input Tax Credits, and builds your real-time ledger.
-              </p>
-            </div>
-
-            <div className="bg-white p-6 rounded-2xl border border-slate-200/80 space-y-2">
-              <span className="text-xs font-mono font-bold text-slate-400 block">03</span>
-              <h3 className="text-sm font-semibold text-slate-900">Approve Daily Actions</h3>
-              <p className="text-xs text-slate-600 leading-relaxed">
-                Review 3 prioritized recommendations daily and stay audit-ready throughout the fiscal year.
-              </p>
-            </div>
-          </div>
-
-          <div className="pt-2">
-            <button
-              onClick={onStartOnboarding}
-              className="bg-slate-900 hover:bg-slate-800 text-white font-medium text-sm py-3 px-6 rounded-xl inline-flex items-center gap-2 transition-all active:scale-[0.98]"
-            >
-              <span>Set Up Your Business Free</span>
-              <ArrowRight className="w-4 h-4" />
-            </button>
-          </div>
-
-        </div>
-      </section>
-
-      {/* 9. GLOBAL FOOTER (MINIMAL & QUIET) */}
-      <footer className="bg-white px-6 md:px-12 py-12 text-xs text-slate-500">
-        <div className="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-6">
-          
+      {/* 8. FOOTER */}
+      <footer className="bg-white border-t border-slate-200 py-12 px-4 sm:px-6 lg:px-8 text-xs text-slate-500">
+        <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-6">
           <div className="flex items-center gap-3">
-            <FinauraLogo size="sm" showWordmark={true} />
-            <span className="text-slate-300">•</span>
-            <span>Intelligent Financial OS for Bharat</span>
+            <FinauraLogo size="sm" subtitle="FINANCIAL OS" />
+            <span>&copy; 2026 Finaura Inc. All rights reserved.</span>
           </div>
 
-          <div className="flex items-center gap-6 text-xs font-medium">
-            <button onClick={() => onEnterApp()} className="text-slate-600 hover:text-slate-900 transition-colors">
-              Demo Workspace
-            </button>
-            <button onClick={onStartOnboarding} className="text-slate-600 hover:text-slate-900 transition-colors">
-              Onboarding
-            </button>
-            <span className="text-slate-400">© 2026 Finaura Inc.</span>
+          <div className="flex flex-wrap items-center gap-6">
+            <a href="#overview" className="hover:text-slate-900 transition-colors">
+              Overview
+            </a>
+            <a href="#the-problem" className="hover:text-slate-900 transition-colors">
+              The Problem
+            </a>
+            <a href="#personas" className="hover:text-slate-900 transition-colors">
+              Personas
+            </a>
+            <a href="#architecture" className="hover:text-slate-900 transition-colors">
+              Architecture
+            </a>
+            <a href="#savings-estimator" className="hover:text-slate-900 transition-colors">
+              Savings Estimator
+            </a>
+            <a href="#ca-network" className="hover:text-slate-900 transition-colors">
+              CA Network
+            </a>
           </div>
-
         </div>
       </footer>
 
-      {/* 10. AUTH MODAL WITH GOOGLE, APPLE & EMAIL AUTH */}
-      <AuthModal
-        isOpen={showAuthModal}
-        initialMode={authMode}
-        onClose={() => setShowAuthModal(false)}
-        onSuccess={(user, defaultPersona, defaultBusinessName) => {
-          if (onAuthenticate) {
-            onAuthenticate(user, defaultPersona, defaultBusinessName);
-          } else {
-            onEnterApp(defaultPersona, defaultBusinessName);
-          }
-        }}
-      />
-
+      {/* Auth Modal for Sign In */}
+      {showAuthModal && (
+        <AuthModal
+          isOpen={showAuthModal}
+          onClose={() => setShowAuthModal(false)}
+          onSuccess={(user) => {
+            setShowAuthModal(false);
+            if (onAuthenticate) {
+              onAuthenticate(user, selectedPersona, currentPersonaData.demoBusinessName);
+            } else if (onEnterApp) {
+              onEnterApp(selectedPersona, currentPersonaData.demoBusinessName);
+            }
+          }}
+        />
+      )}
     </div>
   );
-}
+};

@@ -1,6 +1,7 @@
 {
   "name": "Finaura",
-  "description": "Guided financial OS for businesses with step-by-step intelligence, compliance tracking, and automated workflows without requiring accounting expertise.",
+  "description": "Guided financial OS for Indian businesses with step-by-step intelligence, compliance tracking, and automated workflows without requiring accounting expertise.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }
+
