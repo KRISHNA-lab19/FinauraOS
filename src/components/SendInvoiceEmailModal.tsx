@@ -1,0 +1,443 @@
+import React, { useState } from 'react';
+import {
+  Mail,
+  Send,
+  ExternalLink,
+  Copy,
+  Check,
+  FileText,
+  Landmark,
+  QrCode,
+  Share2,
+  Clock,
+  Sparkles,
+  AlertCircle,
+  CheckCircle2,
+  MessageSquare,
+  X,
+  Calendar,
+  DollarSign,
+  User,
+} from 'lucide-react';
+import { Invoice, BankDetails, BusinessProfile } from '../types';
+
+interface SendInvoiceEmailModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  invoice: Invoice;
+  businessProfile?: BusinessProfile;
+  bankDetails: BankDetails;
+  onMarkAsSent?: (invoiceId: string, emailDetails: { to: string; sentAt: string; method: string }) => void;
+}
+
+type TemplateType = 'standard' | 'reminder' | 'overdue' | 'short';
+
+export const SendInvoiceEmailModal: React.FC<SendInvoiceEmailModalProps> = ({
+  isOpen,
+  onClose,
+  invoice,
+  businessProfile,
+  bankDetails,
+  onMarkAsSent,
+}) => {
+  const [recipientEmail, setRecipientEmail] = useState(invoice.clientEmail || '');
+  const [ccEmail, setCcEmail] = useState(businessProfile?.contactName ? '' : '');
+  const [templateType, setTemplateType] = useState<TemplateType>(
+    invoice.status === 'overdue' ? 'overdue' : 'standard'
+  );
+  const [customNote, setCustomNote] = useState('');
+  const [copiedText, setCopiedText] = useState(false);
+  const [sendSuccessToast, setSendSuccessToast] = useState<string | null>(null);
+
+  if (!isOpen) return null;
+
+  const supplierName = businessProfile?.businessName || 'Krishna Tech Enterprises';
+  const supplierGstin = businessProfile?.gstin || '29AABCF1234F1Z9';
+  const supplierContact = businessProfile?.contactName || 'Krishna';
+  const supplierEmail = 'mailbykrishna@gmail.com';
+
+  const subtotal = invoice.subtotal || invoice.items?.reduce((sum, item) => sum + item.quantity * item.rate, 0) || invoice.total;
+  const gstAmount = invoice.gstAmount || (invoice.total - subtotal);
+  const totalAmount = invoice.total;
+
+  // Build subject based on template
+  const getSubject = () => {
+    switch (templateType) {
+      case 'overdue':
+        return `[URGENT OVERDUE] Tax Invoice ${invoice.invoiceNumber} - ₹${totalAmount.toLocaleString('en-IN')} - ${supplierName}`;
+      case 'reminder':
+        return `[PAYMENT REMINDER] Tax Invoice ${invoice.invoiceNumber} due on ${invoice.dueDate} - ₹${totalAmount.toLocaleString('en-IN')}`;
+      case 'short':
+        return `Tax Invoice ${invoice.invoiceNumber} from ${supplierName} (₹${totalAmount.toLocaleString('en-IN')})`;
+      case 'standard':
+      default:
+        return `Tax Invoice ${invoice.invoiceNumber} from ${supplierName} - Total: ₹${totalAmount.toLocaleString('en-IN')}`;
+    }
+  };
+
+  const subject = getSubject();
+
+  // Generate plain text detailed invoice email body
+  const generateEmailBodyText = () => {
+    const upiId = bankDetails.upiId || 'mailbykrishna@okhdfcbank';
+    const upiPayLink = `upi://pay?pa=${encodeURIComponent(upiId)}&pn=${encodeURIComponent(supplierName)}&am=${totalAmount}&cu=INR&tn=${encodeURIComponent('Invoice ' + invoice.invoiceNumber)}`;
+
+    const itemsFormatted = invoice.items && invoice.items.length > 0
+      ? invoice.items.map((it, idx) => `  ${idx + 1}. ${it.description} | Qty: ${it.quantity} | Rate: Rs. ${it.rate.toLocaleString('en-IN')} | GST: ${it.gstRate}% | Amount: Rs. ${(it.quantity * it.rate).toLocaleString('en-IN')}`).join('\n')
+      : `  1. Professional Services & Engineering Deliverables: Rs. ${subtotal.toLocaleString('en-IN')} (GST 18%)`;
+
+    let greetingMessage = '';
+    if (templateType === 'overdue') {
+      greetingMessage = `We would like to remind you that Payment for Tax Invoice ${invoice.invoiceNumber} was due on ${invoice.dueDate} and is currently OVERDUE. Please settle the outstanding balance of Rs. ${totalAmount.toLocaleString('en-IN')} at your earliest convenience to maintain continuous service.`;
+    } else if (templateType === 'reminder') {
+      greetingMessage = `This is a friendly reminder that payment for Tax Invoice ${invoice.invoiceNumber} in the amount of Rs. ${totalAmount.toLocaleString('en-IN')} is due on ${invoice.dueDate}.`;
+    } else if (templateType === 'short') {
+      greetingMessage = `Please find the tax invoice ${invoice.invoiceNumber} details below for your records and payment processing.`;
+    } else {
+      greetingMessage = `Thank you for your valued partnership. Please find attached and detailed below the GST Tax Invoice ${invoice.invoiceNumber} for work completed.`;
+    }
+
+    if (customNote.trim()) {
+      greetingMessage += `\n\nSpecial Note: ${customNote.trim()}`;
+    }
+
+    return `Dear ${invoice.clientName || 'Valued Client'},
+
+${greetingMessage}
+
+==================================================
+TAX INVOICE DETAILS
+==================================================
+Invoice Number : ${invoice.invoiceNumber}
+Issue Date     : ${invoice.date}
+Payment Due    : ${invoice.dueDate}
+Billed By      : ${supplierName} (GSTIN: ${supplierGstin})
+Billed To      : ${invoice.clientName} ${invoice.clientGstin ? `(GSTIN: ${invoice.clientGstin})` : '(Unregistered/B2C)'}
+Status         : ${invoice.status.toUpperCase()}
+
+ITEMIZED BREAKDOWN:
+--------------------------------------------------
+${itemsFormatted}
+--------------------------------------------------
+Taxable Subtotal : Rs. ${subtotal.toLocaleString('en-IN')}
+Total GST (CGST+SGST/IGST): Rs. ${gstAmount.toLocaleString('en-IN')}
+TOTAL PAYABLE AMOUNT: Rs. ${totalAmount.toLocaleString('en-IN')}
+
+==================================================
+BANK PAYMENT & INSTANT UPI DETAILS
+==================================================
+Beneficiary Name : ${bankDetails.accountHolderName || supplierName}
+Bank Name        : ${bankDetails.bankName} ${bankDetails.branchName ? `(${bankDetails.branchName})` : ''}
+Account Number   : ${bankDetails.accountNumber} (${bankDetails.accountType || 'Current'})
+IFSC Code        : ${bankDetails.ifscCode}
+UPI ID / VPA     : ${upiId}
+
+Direct UPI Payment Link:
+${upiPayLink}
+
+(You can also scan the instant UPI QR code on the attached official GST PDF invoice using Google Pay, PhonePe, Paytm, or BHIM).
+
+Kindly acknowledge receipt and confirm when payment has been dispatched.
+
+Best regards,
+
+${supplierContact || supplierName}
+${supplierName}
+Email: ${supplierEmail}
+Contact: ${supplierContact}
+GSTIN: ${supplierGstin}
+`;
+  };
+
+  const emailBody = generateEmailBodyText();
+
+  // Launch Gmail Web Direct Compose in a new window/tab
+  const handleSendViaGmailWeb = () => {
+    const gmailUrl = `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(recipientEmail)}&su=${encodeURIComponent(subject)}&body=${encodeURIComponent(emailBody)}${ccEmail ? `&cc=${encodeURIComponent(ccEmail)}` : ''}`;
+    
+    window.open(gmailUrl, '_blank', 'noopener,noreferrer');
+    
+    recordSentSuccess('Gmail Web Compose');
+  };
+
+  // Launch Native Mail Client (mailto:)
+  const handleSendViaMailto = () => {
+    const mailtoUrl = `mailto:${encodeURIComponent(recipientEmail)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(emailBody)}${ccEmail ? `&cc=${encodeURIComponent(ccEmail)}` : ''}`;
+    
+    window.location.href = mailtoUrl;
+    
+    recordSentSuccess('Default Email Client');
+  };
+
+  // Share on WhatsApp
+  const handleShareWhatsApp = () => {
+    const waText = `*Tax Invoice ${invoice.invoiceNumber} from ${supplierName}*\nTotal Amount: *Rs. ${totalAmount.toLocaleString('en-IN')}*\nDue Date: ${invoice.dueDate}\n\nBank Account: ${bankDetails.accountNumber} (${bankDetails.bankName})\nIFSC: ${bankDetails.ifscCode}\nUPI ID: ${bankDetails.upiId || 'mailbykrishna@okhdfcbank'}\n\nPlease review and settle payment at your convenience.`;
+    
+    const waUrl = `https://api.whatsapp.com/send?text=${encodeURIComponent(waText)}`;
+    window.open(waUrl, '_blank', 'noopener,noreferrer');
+    
+    recordSentSuccess('WhatsApp Invoice Share');
+  };
+
+  // Copy full body to clipboard
+  const handleCopyBody = () => {
+    if (navigator.clipboard) {
+      navigator.clipboard.writeText(emailBody);
+      setCopiedText(true);
+      setTimeout(() => setCopiedText(false), 3000);
+    }
+  };
+
+  const recordSentSuccess = (method: string) => {
+    const sentAt = new Date().toLocaleString('en-IN', {
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+
+    if (onMarkAsSent) {
+      onMarkAsSent(invoice.id, {
+        to: recipientEmail,
+        sentAt,
+        method,
+      });
+    }
+
+    setSendSuccessToast(`Invoice email dispatched via ${method} to ${recipientEmail}`);
+    setTimeout(() => {
+      setSendSuccessToast(null);
+    }, 4500);
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+      <div className="bg-white rounded-2xl max-w-3xl w-full max-h-[92vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden my-auto animate-in fade-in zoom-in-95 duration-150">
+        
+        {/* Header */}
+        <div className="p-4 sm:p-5 bg-slate-900 text-white flex items-center justify-between shrink-0">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 flex items-center justify-center shrink-0">
+              <Mail className="w-5 h-5" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="text-[10px] font-bold tracking-wider uppercase text-emerald-400 bg-emerald-950/80 px-2 py-0.5 rounded border border-emerald-800">
+                  REAL EMAIL DISPATCHER
+                </span>
+                <span className="text-xs text-slate-400 font-mono">Invoice #{invoice.invoiceNumber}</span>
+              </div>
+              <h3 className="text-lg font-bold font-geist text-white mt-0.5">
+                Send Tax Invoice to Customer
+              </h3>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={onClose}
+            className="text-slate-400 hover:text-white p-2 rounded-lg hover:bg-slate-800 transition-colors cursor-pointer"
+            aria-label="Close"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        {/* Toast Alert */}
+        {sendSuccessToast && (
+          <div className="bg-emerald-50 border-b border-emerald-200 px-4 py-2.5 flex items-center gap-2 text-emerald-900 text-xs font-semibold animate-in fade-in">
+            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+            <span>{sendSuccessToast}</span>
+          </div>
+        )}
+
+        {/* Body Content */}
+        <div className="p-4 sm:p-6 overflow-y-auto space-y-5 text-slate-800">
+          
+          {/* Top Quick Details Banner */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-3.5 bg-slate-50 rounded-xl border border-slate-200/80 text-xs">
+            <div>
+              <span className="text-[10px] text-slate-500 uppercase font-bold block">Recipient Client</span>
+              <span className="font-bold text-slate-900 text-sm truncate block">{invoice.clientName || 'Valued Client'}</span>
+              <span className="text-slate-500 text-[11px] font-mono truncate block">{invoice.clientGstin || 'Unregistered'}</span>
+            </div>
+            <div>
+              <span className="text-[10px] text-slate-500 uppercase font-bold block">Total Amount Payable</span>
+              <span className="font-black text-slate-900 text-sm font-geist block">₹{totalAmount.toLocaleString('en-IN')}</span>
+              <span className="text-emerald-700 text-[11px] font-medium">Includes GST: ₹{gstAmount.toLocaleString('en-IN')}</span>
+            </div>
+            <div>
+              <span className="text-[10px] text-slate-500 uppercase font-bold block">Payment Due Date</span>
+              <span className="font-bold text-slate-900 text-sm block">{invoice.dueDate}</span>
+              <span className={`text-[11px] font-bold uppercase ${invoice.status === 'overdue' ? 'text-red-600' : 'text-slate-500'}`}>
+                Status: {invoice.status}
+              </span>
+            </div>
+          </div>
+
+          {/* Email Configuration Form */}
+          <div className="space-y-4">
+            
+            {/* Recipient & CC Inputs */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  Customer Email Address <span className="text-red-500">*</span>
+                </label>
+                <div className="relative">
+                  <Mail className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+                  <input
+                    type="email"
+                    value={recipientEmail}
+                    onChange={(e) => setRecipientEmail(e.target.value)}
+                    placeholder="client@company.com"
+                    className="w-full pl-9 pr-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900"
+                    required
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  CC Email (Optional)
+                </label>
+                <input
+                  type="email"
+                  value={ccEmail}
+                  onChange={(e) => setCcEmail(e.target.value)}
+                  placeholder="accounts@yourcompany.com"
+                  className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900"
+                />
+              </div>
+            </div>
+
+            {/* Template Selector */}
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                Select Message Tone &amp; Template
+              </label>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                {[
+                  { id: 'standard', label: 'Standard Invoice', desc: 'Formal tax invoice' },
+                  { id: 'reminder', label: 'Gentle Reminder', desc: 'Upcoming due date' },
+                  { id: 'overdue', label: 'Urgent Overdue', desc: 'Past due settlement' },
+                  { id: 'short', label: 'Short & Direct', desc: 'Quick summary' },
+                ].map((tpl) => (
+                  <button
+                    key={tpl.id}
+                    type="button"
+                    onClick={() => setTemplateType(tpl.id as TemplateType)}
+                    className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
+                      templateType === tpl.id
+                        ? 'bg-slate-900 text-white border-slate-900 shadow-2xs'
+                        : 'bg-white text-slate-700 border-slate-200 hover:border-slate-300 hover:bg-slate-50'
+                    }`}
+                  >
+                    <div className="text-xs font-bold truncate">{tpl.label}</div>
+                    <div className={`text-[10px] mt-0.5 truncate ${templateType === tpl.id ? 'text-slate-300' : 'text-slate-500'}`}>
+                      {tpl.desc}
+                    </div>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Custom note optional */}
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1">
+                Custom Note / Work Summary (Optional)
+              </label>
+              <input
+                type="text"
+                value={customNote}
+                onChange={(e) => setCustomNote(e.target.value)}
+                placeholder="e.g., Attached is the finalized sprint deliverables report."
+                className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-slate-900"
+              />
+            </div>
+
+            {/* Live Rendered Email Preview */}
+            <div>
+              <div className="flex items-center justify-between mb-1.5">
+                <span className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
+                  <FileText className="w-3.5 h-3.5 text-slate-500" />
+                  Live Formatted Email Content Preview
+                </span>
+                <button
+                  type="button"
+                  onClick={handleCopyBody}
+                  className="text-[11px] text-slate-600 hover:text-slate-900 font-semibold flex items-center gap-1 bg-slate-100 hover:bg-slate-200 px-2 py-1 rounded-md transition-colors cursor-pointer"
+                >
+                  {copiedText ? <Check className="w-3 h-3 text-emerald-600" /> : <Copy className="w-3 h-3" />}
+                  <span>{copiedText ? 'Copied Full Email!' : 'Copy Text'}</span>
+                </button>
+              </div>
+
+              <div className="bg-slate-950 text-slate-100 p-4 rounded-xl font-mono text-[11px] leading-relaxed max-h-56 overflow-y-auto border border-slate-800 whitespace-pre-wrap select-text">
+                <div className="text-emerald-400 font-bold mb-2 pb-2 border-b border-slate-800 font-sans text-xs">
+                  Subject: {subject}
+                </div>
+                {emailBody}
+              </div>
+            </div>
+
+            {/* Bank details verification reminder */}
+            <div className="flex items-start gap-2.5 p-3 bg-emerald-50/80 rounded-xl border border-emerald-200 text-xs text-emerald-900">
+              <Landmark className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5" />
+              <div>
+                <span className="font-bold">Automated Payment Inclusions:</span> This email automatically embeds your active bank account (<strong>{bankDetails.bankName} - {bankDetails.accountNumber}</strong>, IFSC: <strong>{bankDetails.ifscCode}</strong>) and UPI VPA (<strong>{bankDetails.upiId || 'mailbykrishna@okhdfcbank'}</strong>) so the customer can pay immediately.
+              </div>
+            </div>
+
+          </div>
+        </div>
+
+        {/* Footer Actions */}
+        <div className="p-4 sm:p-5 bg-slate-50 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-3 shrink-0">
+          <div className="text-xs text-slate-500 flex items-center gap-2">
+            <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
+            <span>Real instant dispatch from your account</span>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-end gap-2 w-full sm:w-auto">
+            {/* WhatsApp Share */}
+            <button
+              type="button"
+              onClick={handleShareWhatsApp}
+              className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs px-3.5 py-2.5 rounded-xl inline-flex items-center gap-1.5 shadow-xs transition-colors cursor-pointer"
+              title="Share invoice summary on WhatsApp"
+            >
+              <Share2 className="w-3.5 h-3.5" />
+              <span>WhatsApp</span>
+            </button>
+
+            {/* Default Mail Client */}
+            <button
+              type="button"
+              onClick={handleSendViaMailto}
+              className="bg-white border border-slate-300 hover:bg-slate-100 text-slate-800 font-bold text-xs px-3.5 py-2.5 rounded-xl inline-flex items-center gap-1.5 shadow-xs transition-colors cursor-pointer"
+              title="Open in Outlook, Apple Mail or Thunderbird"
+            >
+              <Mail className="w-3.5 h-3.5 text-slate-600" />
+              <span>Mail Client</span>
+            </button>
+
+            {/* PRIMARY ACTION: DIRECT GMAIL COMPOSE */}
+            <button
+              type="button"
+              onClick={handleSendViaGmailWeb}
+              className="bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs px-5 py-2.5 rounded-xl inline-flex items-center gap-2 shadow-md transition-all cursor-pointer"
+              title="Open in Gmail with pre-filled invoice and send directly"
+            >
+              <Send className="w-3.5 h-3.5 text-emerald-400" />
+              <span>Send via Gmail Web</span>
+              <ExternalLink className="w-3 h-3 text-slate-400" />
+            </button>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  );
+};

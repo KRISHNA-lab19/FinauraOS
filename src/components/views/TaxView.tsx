@@ -179,6 +179,14 @@ export const TaxView: React.FC<TaxViewProps> = ({ profile, onNavigate, onOpenAI 
           </div>
 
           <button
+            onClick={() => onNavigate('invoicing')}
+            className="w-full bg-emerald-50 hover:bg-emerald-100 text-emerald-950 border border-emerald-300/80 text-xs font-bold py-2.5 rounded-xl flex items-center justify-center gap-2 shadow-2xs transition-all cursor-pointer"
+          >
+            <FileText className="w-4 h-4 text-emerald-700" />
+            <span>VIEW MONTHLY GST SALES REPORTS (GSTR-1 / 3B)</span>
+          </button>
+
+          <button
             onClick={() => onNavigate('ca_services')}
             className="w-full bg-slate-900 text-white hover:bg-slate-800 text-xs font-semibold py-3 rounded-xl flex items-center justify-center gap-2 shadow-sm transition-all"
           >

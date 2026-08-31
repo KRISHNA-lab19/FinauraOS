@@ -22,6 +22,15 @@ export const initialBusinessProfile: BusinessProfile = {
   turnoverRange: '₹1.5Cr - ₹2.0Cr',
   incorporationYear: '2023',
   contactName: 'Founder',
+  bankDetails: {
+    bankName: 'HDFC Bank Ltd',
+    accountHolderName: 'Krishna Tech Enterprises',
+    accountNumber: '50200084920194',
+    ifscCode: 'HDFC0000184',
+    branchName: 'Indiranagar, Bengaluru',
+    accountType: 'Current',
+    upiId: 'mailbykrishna@okhdfcbank',
+  },
 };
 
 export const sampleTransactions: Transaction[] = [
@@ -201,6 +210,7 @@ export const sampleTransactions: Transaction[] = [
 ];
 
 export const sampleInvoices: Invoice[] = [
+  // August 2026 Invoices
   {
     id: 'inv-1',
     invoiceNumber: 'INV-2024-001',
@@ -210,8 +220,8 @@ export const sampleInvoices: Invoice[] = [
     date: '2026-08-15',
     dueDate: '2026-08-30',
     items: [
-      { description: 'Cloud Architecture Redesign Sprint', quantity: 1, rate: 250000, gstRate: 18, amount: 250000 },
-      { description: 'Security Audit & Compliance Hardening', quantity: 1, rate: 75000, gstRate: 18, amount: 75000 },
+      { description: 'Cloud Architecture Redesign Sprint (SAC 998313)', quantity: 1, rate: 250000, gstRate: 18, amount: 250000 },
+      { description: 'Security Audit & Compliance Hardening (SAC 998314)', quantity: 1, rate: 75000, gstRate: 18, amount: 75000 },
     ],
     subtotal: 325000,
     gstAmount: 58500,
@@ -227,7 +237,7 @@ export const sampleInvoices: Invoice[] = [
     date: '2026-08-01',
     dueDate: '2026-08-16',
     items: [
-      { description: 'Fleet Routing Optimization Module', quantity: 1, rate: 350000, gstRate: 18, amount: 350000 },
+      { description: 'Fleet Routing Optimization Module (SAC 998314)', quantity: 1, rate: 350000, gstRate: 18, amount: 350000 },
     ],
     subtotal: 350000,
     gstAmount: 63000,
@@ -243,11 +253,123 @@ export const sampleInvoices: Invoice[] = [
     date: '2026-08-20',
     dueDate: '2026-09-05',
     items: [
-      { description: 'API Integration & Token Vault', quantity: 1, rate: 180000, gstRate: 18, amount: 180000 },
+      { description: 'API Integration & Token Vault (SAC 998314)', quantity: 1, rate: 180000, gstRate: 18, amount: 180000 },
     ],
     subtotal: 180000,
     gstAmount: 32400,
     total: 212400,
+    status: 'paid',
+  },
+  {
+    id: 'inv-4',
+    invoiceNumber: 'INV-2024-004',
+    clientName: 'Rahul Verma (Individual Design Consult)',
+    clientEmail: 'rahul.verma@gmail.com',
+    date: '2026-08-22',
+    dueDate: '2026-09-06',
+    items: [
+      { description: 'B2C Product UX Advisory & Prototyping (SAC 998311)', quantity: 1, rate: 45000, gstRate: 18, amount: 45000 },
+    ],
+    subtotal: 45000,
+    gstAmount: 8100,
+    total: 53100,
+    status: 'paid',
+  },
+  {
+    id: 'inv-5',
+    invoiceNumber: 'INV-2024-005',
+    clientName: 'Delhi Health Informatics Pvt Ltd',
+    clientGstin: '07AAACD9218F1ZA',
+    clientEmail: 'payables@delhihealthinfo.org',
+    date: '2026-08-25',
+    dueDate: '2026-09-10',
+    items: [
+      { description: 'FHIR Medical Data Sync Engine (SAC 998314)', quantity: 1, rate: 210000, gstRate: 18, amount: 210000 },
+    ],
+    subtotal: 210000,
+    gstAmount: 37800,
+    total: 247800,
+    status: 'sent',
+  },
+  // July 2026 Invoices
+  {
+    id: 'inv-july-1',
+    invoiceNumber: 'INV-2024-JUL-01',
+    clientName: 'Razorpay Software Labs',
+    clientGstin: '29AABCR8812K1Z9',
+    clientEmail: 'vendor.invoices@razorpay.com',
+    date: '2026-07-12',
+    dueDate: '2026-07-27',
+    items: [
+      { description: 'Custom Payment Webhook Middleware (SAC 998314)', quantity: 1, rate: 420000, gstRate: 18, amount: 420000 },
+    ],
+    subtotal: 420000,
+    gstAmount: 75600,
+    total: 495600,
+    status: 'paid',
+  },
+  {
+    id: 'inv-july-2',
+    invoiceNumber: 'INV-2024-JUL-02',
+    clientName: 'Ather Energy Mobility Ltd',
+    clientGstin: '29AABCA5432B1ZM',
+    clientEmail: 'finance@atherenergy.com',
+    date: '2026-07-25',
+    dueDate: '2026-08-10',
+    items: [
+      { description: 'Telemetry Dashboard UI & Analytics (SAC 998314)', quantity: 1, rate: 310000, gstRate: 18, amount: 310000 },
+    ],
+    subtotal: 310000,
+    gstAmount: 55800,
+    total: 365800,
+    status: 'paid',
+  },
+  {
+    id: 'inv-july-3',
+    invoiceNumber: 'INV-2024-JUL-03',
+    clientName: 'Sanjay Kumar (Freelance Advisory)',
+    clientEmail: 'sanjay.k@outlook.com',
+    date: '2026-07-28',
+    dueDate: '2026-08-12',
+    items: [
+      { description: 'Tech Architecture Review (SAC 998311)', quantity: 1, rate: 50000, gstRate: 18, amount: 50000 },
+    ],
+    subtotal: 50000,
+    gstAmount: 9000,
+    total: 59000,
+    status: 'paid',
+  },
+  // June 2026 Invoices
+  {
+    id: 'inv-jun-1',
+    invoiceNumber: 'INV-2024-JUN-01',
+    clientName: 'Freshworks SaaS Technologies',
+    clientGstin: '33AABCF4920E1ZU',
+    clientEmail: 'ap@freshworks.com',
+    date: '2026-06-18',
+    dueDate: '2026-07-03',
+    items: [
+      { description: 'Enterprise Plugin Integration (SAC 998314)', quantity: 1, rate: 380000, gstRate: 18, amount: 380000 },
+    ],
+    subtotal: 380000,
+    gstAmount: 68400,
+    total: 448400,
+    status: 'paid',
+  },
+  {
+    id: 'inv-jun-2',
+    invoiceNumber: 'INV-2024-JUN-02',
+    clientName: 'Swiggy Instamart Logistics',
+    clientGstin: '29AABCS9120M1Z7',
+    clientEmail: 'accounts@swiggy.in',
+    date: '2026-06-29',
+    dueDate: '2026-07-14',
+    items: [
+      { description: 'Microservices Load Balancing Sprint (SAC 998314)', quantity: 1, rate: 290000, gstRate: 18, amount: 290000 },
+    ],
+    subtotal: 290000,
+    gstAmount: 52200,
+    total: 342200,
     status: 'paid',
   },
 ];

@@ -20,6 +20,16 @@ export type BusinessType = 'proprietorship' | 'partnership' | 'llp' | 'pvt_ltd' 
 
 export type GSTStatus = 'registered' | 'unregistered' | 'composition';
 
+export interface BankDetails {
+  bankName: string;
+  accountHolderName: string;
+  accountNumber: string;
+  ifscCode: string;
+  branchName?: string;
+  accountType?: 'Current' | 'Savings';
+  upiId?: string;
+}
+
 export interface BusinessProfile {
   businessName: string;
   businessType: BusinessType;
@@ -31,6 +41,7 @@ export interface BusinessProfile {
   turnoverRange: string;
   incorporationYear: string;
   contactName: string;
+  bankDetails?: BankDetails;
 }
 
 export type NavTab = 

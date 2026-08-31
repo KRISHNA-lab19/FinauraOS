@@ -120,6 +120,13 @@ export default function App() {
     setInvoices((prev) => [newInvoice, ...prev]);
   };
 
+  const handleUpdateBankDetails = (bankDetails: import('./types').BankDetails) => {
+    setProfile((prev) => ({
+      ...prev,
+      bankDetails,
+    }));
+  };
+
   const handleUploadDoc = (newDoc: UploadedDoc) => {
     setDocuments((prev) => [newDoc, ...prev]);
   };
@@ -420,7 +427,10 @@ export default function App() {
         {currentTab === 'invoices' && (
           <InvoicingView
             invoices={invoices}
+            profile={profile}
+            currentUser={currentUser}
             onAddInvoice={handleAddInvoice}
+            onUpdateBankDetails={handleUpdateBankDetails}
             onNavigate={(tab) => setCurrentTab(tab)}
           />
         )}

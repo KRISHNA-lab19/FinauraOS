@@ -54,13 +54,12 @@ export const PublicLandingView: React.FC<PublicLandingProps> = ({
   const targetTimeRef = useRef<number>(0);
   const isSeekingRef = useRef<boolean>(false);
 
-  // Typewriter hook for hero message
-  const typewriterText =
-    'Autonomous financial OS for Bharat. 50% flat tax under 44ADA, real-time GST 2B reconciliation & zero tax notices.';
+  // Typewriter hook for hero message (short & punchy to avoid overlapping background character)
+  const typewriterText = 'Autonomous financial OS for Bharat. 50% flat tax & zero tax notices.';
   const { displayed, done } = useTypewriter({
     text: typewriterText,
-    speed: 34,
-    startDelay: 500,
+    speed: 36,
+    startDelay: 450,
   });
 
   // Action pill buttons become visible 400ms after page load
@@ -246,7 +245,7 @@ export const PublicLandingView: React.FC<PublicLandingProps> = ({
           id="hero-bg-video"
           className="absolute inset-0 w-full h-full object-cover z-0 pointer-events-none"
           style={{
-            objectPosition: '85% center',
+            objectPosition: 'right center',
           }}
           src="https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260530_042513_df96a13b-6155-4f6e-8b93-c9dee66fba08.mp4"
           muted
@@ -257,7 +256,7 @@ export const PublicLandingView: React.FC<PublicLandingProps> = ({
         />
 
         {/* Soft Vignette Gradient on Left to ensure contrast while preserving the person on the right */}
-        <div className="absolute inset-0 bg-gradient-to-r from-white/95 via-white/60 sm:via-white/40 to-transparent pointer-events-none z-[5]" />
+        <div className="absolute inset-0 bg-gradient-to-r from-white/95 via-white/75 sm:via-white/50 to-transparent pointer-events-none z-[5]" />
 
         {/* Hero Top Navbar (Fixed on hero, backdrop-blur) */}
         <header
@@ -437,22 +436,22 @@ export const PublicLandingView: React.FC<PublicLandingProps> = ({
         {/* Hero Interactive Main Content (Cleanly Aligned to Left, Preserving Person on Right) */}
         <main
           id="hero-interactive-content"
-          className="relative z-10 h-full flex flex-col justify-end pb-24 md:justify-center md:pb-0 px-6 sm:px-10 md:px-14 lg:px-20 overflow-hidden"
+          className="relative z-10 h-full flex flex-col justify-end pb-24 md:justify-center md:pb-0 px-6 sm:px-10 md:px-12 lg:px-16 overflow-hidden"
         >
-          <div className="max-w-xl lg:max-w-2xl relative z-10">
+          <div className="max-w-md sm:max-w-lg lg:max-w-xl relative z-10">
             {/* Intro Tag */}
             <div
               id="hero-aria-intro"
-              className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-slate-900/10 backdrop-blur-md border border-slate-900/15 text-xs font-semibold text-slate-900 tracking-wide uppercase mb-4"
+              className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-slate-900/10 backdrop-blur-md border border-slate-900/15 text-[11px] sm:text-xs font-semibold text-slate-900 tracking-wide uppercase mb-3.5"
             >
               <span className="w-2 h-2 rounded-full bg-blue-600 animate-pulse" />
-              <span>A.R.I.A™ • Autonomous Tax &amp; Financial Intelligence</span>
+              <span>A.R.I.A™ • Autonomous Tax &amp; Finance</span>
             </div>
 
             {/* Typewriter Hero Statement */}
             <p
               id="hero-typewriter-text"
-              className="text-slate-950 font-semibold text-xl sm:text-2xl md:text-3xl leading-snug tracking-tight mb-6 min-h-[64px] sm:min-h-[72px]"
+              className="text-slate-950 font-semibold text-lg sm:text-2xl md:text-2.5xl leading-snug tracking-tight mb-5 max-w-sm sm:max-w-md lg:max-w-lg min-h-[50px] sm:min-h-[58px]"
             >
               {displayed}
               {!done && (
@@ -466,7 +465,7 @@ export const PublicLandingView: React.FC<PublicLandingProps> = ({
             {/* Action Pills Container */}
             <div
               id="hero-action-pills"
-              className="flex flex-wrap gap-2 pt-1"
+              className="flex flex-wrap gap-1.5 sm:gap-2 pt-1 max-w-md sm:max-w-lg"
               style={{
                 opacity: pillsVisible ? 1 : 0,
                 transform: pillsVisible ? 'translateY(0)' : 'translateY(8px)',
