@@ -45,15 +45,94 @@ export interface BusinessProfile {
 }
 
 export type NavTab = 
+  | 'home'
   | 'dashboard'
+  | 'finance'
   | 'accounting'
   | 'expenses'
   | 'invoices'
-  | 'compliance'
+  | 'receivables'
+  | 'payables'
+  | 'cashflow'
   | 'tax'
+  | 'compliance'
   | 'documents'
+  | 'ai'
+  | 'ask_ai'
+  | 'professionals'
   | 'ca_services'
-  | 'ask_ai';
+  | 'calendar'
+  | 'customers'
+  | 'vendors'
+  | 'payroll'
+  | 'inventory'
+  | 'reports'
+  | 'integrations'
+  | 'settings'
+  | 'notifications'
+  | 'help';
+
+export interface CalendarEventItem {
+  id: string;
+  title: string;
+  category: 'tax' | 'compliance' | 'finance' | 'task';
+  date: string;
+  daysLeft: number;
+  status: 'pending' | 'completed' | 'urgent';
+  authority?: string;
+  amount?: number;
+  description: string;
+  actionLabel?: string;
+}
+
+export interface CustomerItem {
+  id: string;
+  name: string;
+  company: string;
+  email: string;
+  phone: string;
+  gstin?: string;
+  totalBilled: number;
+  outstanding: number;
+  status: 'active' | 'overdue' | 'clear';
+}
+
+export interface VendorItem {
+  id: string;
+  name: string;
+  category: string;
+  isMsme: boolean;
+  msmeCategory?: 'Micro' | 'Small' | 'Medium';
+  udyamNo?: string;
+  pendingAmount: number;
+  dueDate: string;
+  daysRemaining: number;
+  section43BStatus: 'safe' | 'warning' | 'critical_disallowed';
+}
+
+export interface PayrollItem {
+  id: string;
+  employeeName: string;
+  designation: string;
+  pan: string;
+  grossSalary: number;
+  tdsDeducted: number;
+  epfDeducted: number;
+  netPayable: number;
+  status: 'processed' | 'pending';
+}
+
+export interface InventoryItem {
+  id: string;
+  sku: string;
+  name: string;
+  category: string;
+  quantity: number;
+  reorderLevel: number;
+  unitPrice: number;
+  totalValue: number;
+  status: 'in_stock' | 'low_stock' | 'out_of_stock';
+}
 
 export type ViewPeriod = 'daily' | 'weekly' | 'monthly';
 

@@ -197,7 +197,7 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
               {selectedCategory || 'Software & Cloud'}
             </h4>
             <p className="text-xs text-slate-600 leading-relaxed mb-4">
-              All categorized expenses in this bucket qualify for 100% deduction against business income under Section 37(1) of the Income Tax Act.
+              All categorized expenses in this bucket qualify for 100% deduction against business income under Section 37(1) of the Income Tax Act 2025.
             </p>
 
             <div className="space-y-2.5 text-xs">

@@ -29,6 +29,7 @@ import {
   Layers,
   Mail,
   Share2,
+  Paperclip,
 } from 'lucide-react';
 import { Invoice, InvoiceItem, NavTab, BusinessProfile, UserAccount, BankDetails } from '../../types';
 import { NextBestAction } from '../NextBestAction';
@@ -1070,10 +1071,10 @@ export const InvoicingView: React.FC<InvoicingViewProps> = ({
                     setIsCreating(false);
                     setCurrentStep(1);
                   }}
-                  className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs py-3 px-4 rounded-xl flex items-center justify-center gap-2 shadow-md transition-all cursor-pointer"
+                  className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs py-3 px-4 rounded-xl flex items-center justify-center gap-2 shadow-md hover:shadow-lg transition-all cursor-pointer group"
                 >
-                  <Mail className="w-4 h-4 text-emerald-100" />
-                  <span>Email to Client</span>
+                  <Mail className="w-4 h-4 text-emerald-100 group-hover:scale-110 transition-transform" />
+                  <span>Email &amp; Attach PDF</span>
                 </button>
 
                 <button
@@ -1302,10 +1303,10 @@ export const InvoicingView: React.FC<InvoicingViewProps> = ({
                     setEmailModalInvoice(previewInvoice);
                   }}
                   className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold px-3.5 py-2 rounded-xl flex items-center gap-1.5 shadow-sm transition-all cursor-pointer"
-                  title="Send detailed invoice via Email or WhatsApp"
+                  title="Send detailed invoice via Email with PDF attachment"
                 >
                   <Mail className="w-4 h-4 text-emerald-100" />
-                  <span>Email to Client</span>
+                  <span>Email &amp; Attach PDF</span>
                 </button>
                 <button
                   type="button"

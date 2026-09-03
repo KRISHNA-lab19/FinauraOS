@@ -118,7 +118,7 @@ export const TaxView: React.FC<TaxViewProps> = ({ profile, onNavigate, onOpenAI 
           <div className="flex items-center gap-2">
             <Calculator className="w-5 h-5 text-slate-700" />
             <h3 className="text-base font-bold text-slate-900 font-geist">
-              Live Advance Tax Calculator (FY24-25)
+              Live Advance Tax Calculator (Income Tax Act 2025)
             </h3>
           </div>
 
@@ -179,7 +179,7 @@ export const TaxView: React.FC<TaxViewProps> = ({ profile, onNavigate, onOpenAI 
           </div>
 
           <button
-            onClick={() => onNavigate('invoicing')}
+            onClick={() => onNavigate('invoices')}
             className="w-full bg-emerald-50 hover:bg-emerald-100 text-emerald-950 border border-emerald-300/80 text-xs font-bold py-2.5 rounded-xl flex items-center justify-center gap-2 shadow-2xs transition-all cursor-pointer"
           >
             <FileText className="w-4 h-4 text-emerald-700" />

@@ -1,21 +1,17 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
-  LayoutDashboard,
-  CreditCard,
-  PieChart,
-  FileText,
-  ShieldAlert,
-  Calculator,
-  FolderLock,
-  UserCheck,
-  Sparkles,
-  HelpCircle,
-  Bell,
   Menu,
   X,
-  RotateCcw,
+  Sparkles,
+  Plus,
+  FileText,
+  CreditCard,
   Building2,
-  ChevronDown,
+  Bell,
+  Upload,
+  UserCheck,
+  FolderLock,
+  Calendar,
 } from 'lucide-react';
 import {
   NavTab,
@@ -29,6 +25,7 @@ import {
   GovernmentUpdate,
   CAServiceRequest,
   ExpenseCategorySummary,
+  CalendarEventItem,
 } from './types';
 import { FinauraLogo } from './components/FinauraLogo';
 import { AuthModal } from './components/AuthModal';
@@ -41,24 +38,45 @@ import {
   sampleGovernmentUpdates,
   sampleActiveCAService,
   sampleExpensesSummary,
+  sampleCalendarEvents,
+  sampleBusinesses,
 } from './data/initialData';
 import { OnboardingFlow } from './components/OnboardingFlow';
 import { DashboardView } from './components/views/DashboardView';
-import { AccountingView } from './components/views/AccountingView';
-import { ExpensesView } from './components/views/ExpensesView';
-import { InvoicingView } from './components/views/InvoicingView';
+import { FinanceWorkspaceView } from './components/views/FinanceWorkspaceView';
 import { ComplianceView } from './components/views/ComplianceView';
 import { TaxView } from './components/views/TaxView';
 import { DocumentsView } from './components/views/DocumentsView';
 import { CAMarketplaceView } from './components/views/CAMarketplaceView';
+import { AIWorkspaceView } from './components/views/AIWorkspaceView';
+import { CalendarWorkspaceView } from './components/views/CalendarWorkspaceView';
+import { MoreWorkspaceView } from './components/views/MoreWorkspaceView';
 import { PublicLandingView } from './components/views/PublicLandingView';
 import { AskFinauraDrawer } from './components/AskFinauraDrawer';
-import { FeatureIntroModal } from './components/FeatureIntroModal';
+import { SidebarNav } from './components/SidebarNav';
+import { BreadcrumbNav } from './components/BreadcrumbNav';
+import { GlobalLoadingScreen } from './components/GlobalLoadingScreen';
+
+// Guided Modals
+import { AddTransactionModal } from './components/modals/AddTransactionModal';
+import { UploadDocumentModal } from './components/modals/UploadDocumentModal';
+import { CreateInvoiceModal } from './components/modals/CreateInvoiceModal';
+import { AskCAModal } from './components/modals/AskCAModal';
+import { AddTaskModal } from './components/modals/AddTaskModal';
+import { NotificationsModal } from './components/modals/NotificationsModal';
+import { SettingsModal } from './components/modals/SettingsModal';
+import { HelpModal } from './components/modals/HelpModal';
 
 export default function App() {
+  // Global Initial Loading state for bootstrap
+  const [isInitializing, setIsInitializing] = useState(true);
+
   // Application view mode: 'public_landing' | 'workspace' | 'onboarding'
-  const [viewMode, setViewMode] = useState<'public_landing' | 'workspace' | 'onboarding'>('public_landing');
-  const [currentTab, setCurrentTab] = useState<NavTab>('dashboard');
+  const [viewMode, setViewMode] = useState<'public_landing' | 'workspace' | 'onboarding'>('workspace');
+  const [currentTab, setCurrentTab] = useState<NavTab>('home');
+  const [currentSubTab, setCurrentSubTab] = useState<string | undefined>(undefined);
+
+  // Domain Datasets State
   const [profile, setProfile] = useState<BusinessProfile>(initialBusinessProfile);
   const [transactions, setTransactions] = useState<Transaction[]>(sampleTransactions);
   const [invoices, setInvoices] = useState<Invoice[]>(sampleInvoices);
@@ -67,28 +85,54 @@ export default function App() {
   const [governmentUpdates, setGovernmentUpdates] = useState<GovernmentUpdate[]>(sampleGovernmentUpdates);
   const [caServices, setCaServices] = useState<CAServiceRequest[]>([sampleActiveCAService]);
   const [expenses, setExpenses] = useState<ExpenseCategorySummary[]>(sampleExpensesSummary);
+  const [calendarEvents, setCalendarEvents] = useState<CalendarEventItem[]>(sampleCalendarEvents);
 
   // Authenticated User Session State
   const [currentUser, setCurrentUser] = useState<UserAccount | null>({
     id: 'usr_default_01',
-    name: 'Krishna Murthy',
-    email: 'mailbykrishna@gmail.com',
+    name: 'Aura Studio Director',
+    email: 'director@auradesignstudio.in',
     provider: 'google',
     isEmailVerified: true,
     connectedAccounts: {
-      google: { email: 'mailbykrishna@gmail.com', connectedAt: '2026-08-20T10:00:00Z' },
+      google: { email: 'director@auradesignstudio.in', connectedAt: '2026-08-20T10:00:00Z' },
     },
   });
+
+  // Modals visibility state
   const [showWorkspaceAuthModal, setShowWorkspaceAuthModal] = useState(false);
-  const [showUserDropdown, setShowUserDropdown] = useState(false);
+  const [showAddTransactionModal, setShowAddTransactionModal] = useState(false);
+  const [showUploadDocModal, setShowUploadDocModal] = useState(false);
+  const [showCreateInvoiceModal, setShowCreateInvoiceModal] = useState(false);
+  const [showAskCAModal, setShowAskCAModal] = useState(false);
+  const [showAddTaskModal, setShowAddTaskModal] = useState(false);
+  const [showNotificationsModal, setShowNotificationsModal] = useState(false);
+  const [showSettingsModal, setShowSettingsModal] = useState(false);
+  const [showHelpModal, setShowHelpModal] = useState(false);
+
+  // Sidebar collapse state & mobile drawer
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
+  const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
 
   // AI Drawer state
   const [isAIDrawerOpen, setIsAIDrawerOpen] = useState(false);
   const [aiPrompt, setAiPrompt] = useState<string | undefined>(undefined);
 
-  // Feature Intro Modal (Section 28)
-  const [introModalTab, setIntroModalTab] = useState<NavTab | null>(null);
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  // Simulate initial bootstrap loading on mount
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setIsInitializing(false);
+    }, 1100);
+    return () => clearTimeout(timer);
+  }, []);
+
+  const handleNavigate = (tab: NavTab, subTab?: string) => {
+    setCurrentTab(tab);
+    setCurrentSubTab(subTab);
+    setMobileDrawerOpen(false);
+    // Scroll to top on navigation
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
 
   const handleAuthSuccess = (user: UserAccount, customPersona?: UserPersona, customBusinessName?: string) => {
     setCurrentUser(user);
@@ -101,13 +145,16 @@ export default function App() {
       }));
     }
     setViewMode('workspace');
-    setCurrentTab('dashboard');
+    setCurrentTab('home');
   };
 
   const handleSignOut = () => {
     setCurrentUser(null);
-    setShowUserDropdown(false);
     setViewMode('public_landing');
+  };
+
+  const handleSelectBusiness = (business: BusinessProfile) => {
+    setProfile(business);
   };
 
   const handleUpdateTransaction = (id: string, updates: Partial<Transaction>) => {
@@ -116,19 +163,20 @@ export default function App() {
     );
   };
 
+  const handleAddTransaction = (newTx: Transaction) => {
+    setTransactions((prev) => [newTx, ...prev]);
+  };
+
   const handleAddInvoice = (newInvoice: Invoice) => {
     setInvoices((prev) => [newInvoice, ...prev]);
   };
 
-  const handleUpdateBankDetails = (bankDetails: import('./types').BankDetails) => {
-    setProfile((prev) => ({
-      ...prev,
-      bankDetails,
-    }));
-  };
-
   const handleUploadDoc = (newDoc: UploadedDoc) => {
     setDocuments((prev) => [newDoc, ...prev]);
+  };
+
+  const handleAddCalendarTask = (newTask: CalendarEventItem) => {
+    setCalendarEvents((prev) => [newTask, ...prev]);
   };
 
   const handleOpenAI = (prompt?: string) => {
@@ -136,16 +184,10 @@ export default function App() {
     setIsAIDrawerOpen(true);
   };
 
-  const navItems: Array<{ id: NavTab; label: string; icon: React.FC<{ className?: string }> }> = [
-    { id: 'dashboard', label: 'Daily Brief', icon: LayoutDashboard },
-    { id: 'accounting', label: 'Accounting', icon: CreditCard },
-    { id: 'expenses', label: 'Expenses', icon: PieChart },
-    { id: 'invoices', label: 'Invoicing', icon: FileText },
-    { id: 'compliance', label: 'Compliance HQ', icon: ShieldAlert },
-    { id: 'tax', label: 'Tax Workflow', icon: Calculator },
-    { id: 'documents', label: 'Documents', icon: FolderLock },
-    { id: 'ca_services', label: 'CA Services', icon: UserCheck },
-  ];
+  // 0. GLOBAL INITIAL LOADING SPINNER / SKELETON SCREEN
+  if (isInitializing) {
+    return <GlobalLoadingScreen message="Initializing Finaura Financial OS & GST Ledger..." />;
+  }
 
   // 1. PUBLIC LANDING VIEW
   if (viewMode === 'public_landing') {
@@ -160,7 +202,7 @@ export default function App() {
             }));
           }
           setViewMode('workspace');
-          setCurrentTab('dashboard');
+          setCurrentTab('home');
         }}
         onStartOnboarding={() => {
           setViewMode('onboarding');
@@ -178,329 +220,308 @@ export default function App() {
         onComplete={(newProfile) => {
           setProfile(newProfile);
           setViewMode('workspace');
-          setCurrentTab('dashboard');
+          setCurrentTab('home');
         }}
       />
     );
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col font-sans selection:bg-slate-200 selection:text-slate-900">
-      {/* GLOBAL TOP NAVIGATION */}
-      <header className="sticky top-0 z-40 bg-white/90 backdrop-blur-md border-b border-slate-200 px-4 md:px-6 py-3">
-        <div className="max-w-7xl mx-auto flex items-center justify-between gap-4">
-          {/* Logo & Brand */}
-          <div className="flex items-center gap-3">
-            <button
-              onClick={() => setCurrentTab('dashboard')}
-              className="flex items-center gap-2.5 group text-left"
-            >
-              <FinauraLogo size="md" subtitle="Financial OS" />
-            </button>
+    <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col md:flex-row font-sans selection:bg-emerald-100 selection:text-emerald-900">
+      
+      {/* MOBILE TOP BAR (visible on small screens) */}
+      <div className="md:hidden bg-slate-900 text-white px-4 py-3 flex items-center justify-between border-b border-slate-800 sticky top-0 z-40">
+        <button
+          type="button"
+          onClick={() => handleNavigate('home')}
+          className="flex items-center gap-2 cursor-pointer"
+        >
+          <FinauraLogo size="sm" theme="dark" subtitle="Financial OS" />
+        </button>
 
-            {/* Business Entity Switcher Pill */}
-            <div className="hidden lg:flex items-center gap-2 bg-slate-100 px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-900 border border-slate-200">
-              <Building2 className="w-3.5 h-3.5 text-slate-700" />
-              <span className="truncate max-w-[160px]">{profile.businessName}</span>
-              <span className="text-[10px] text-slate-500">({profile.businessType.toUpperCase()})</span>
-            </div>
-          </div>
-
-          {/* Desktop Navigation Tabs */}
-          <nav className="hidden md:flex items-center gap-1 bg-slate-100 p-1 rounded-xl text-xs font-semibold">
-            {navItems.map((item) => {
-              const Icon = item.icon;
-              const isActive = currentTab === item.id;
-              return (
-                <button
-                  key={item.id}
-                  onClick={() => setCurrentTab(item.id)}
-                  className={`px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition-all whitespace-nowrap ${
-                    isActive
-                      ? 'bg-white text-slate-900 shadow-sm font-bold'
-                      : 'text-slate-600 hover:text-slate-900'
-                  }`}
-                >
-                  <Icon className={`w-3.5 h-3.5 ${isActive ? 'text-slate-900' : 'text-slate-500'}`} />
-                  <span>{item.label}</span>
-                </button>
-              );
-            })}
-          </nav>
-
-          {/* Right Action Bar */}
-          <div className="flex items-center gap-2">
-            {/* View Public Landing Page Button */}
-            <button
-              onClick={() => setViewMode('public_landing')}
-              title="Return to Public Overview & Landing Page"
-              className="text-xs font-semibold text-slate-700 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 border border-slate-200 px-3 py-1.5 rounded-xl transition-colors hidden sm:flex items-center gap-1.5"
-            >
-              <span>Public Overview</span>
-            </button>
-
-            {/* User Account & Provider Status */}
-            {currentUser ? (
-              <div className="relative">
-                <button
-                  onClick={() => setShowUserDropdown(!showUserDropdown)}
-                  className="flex items-center gap-2 bg-slate-100 hover:bg-slate-200/80 border border-slate-200/80 rounded-xl px-2.5 py-1.5 transition-all text-left"
-                >
-                  <div className="relative">
-                    <div className="w-6 h-6 rounded-full bg-slate-900 text-white font-bold text-[10px] flex items-center justify-center">
-                      {currentUser.name.charAt(0)}
-                    </div>
-                    {/* Provider badge */}
-                    <div className="absolute -bottom-1 -right-1 w-3.5 h-3.5 rounded-full bg-white border border-slate-200 flex items-center justify-center shadow-xs">
-                      {currentUser.provider === 'google' ? (
-                        <svg className="w-2.5 h-2.5" viewBox="0 0 24 24">
-                          <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
-                          <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" />
-                          <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z" />
-                          <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z" />
-                        </svg>
-                      ) : currentUser.provider === 'apple' ? (
-                        <svg className="w-2.5 h-2.5 fill-current text-black" viewBox="0 0 24 24" aria-hidden="true">
-                          <path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M15.97 6.37c.61-.75 1.04-1.8 0.92-2.85-.9.04-1.98.6-2.61 1.34-.56.65-1.05 1.71-.92 2.73 1.01.08 2.01-.47 2.61-1.22z" />
-                        </svg>
-                      ) : (
-                        <div className="w-2 h-2 rounded-full bg-emerald-500" />
-                      )}
-                    </div>
-                  </div>
-                  <div className="hidden lg:block text-left">
-                    <div className="text-xs font-bold text-slate-900 leading-none truncate max-w-[100px]">
-                      {currentUser.name}
-                    </div>
-                    <div className="text-[10px] text-slate-500 capitalize">
-                      {currentUser.provider} Account
-                    </div>
-                  </div>
-                  <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
-                </button>
-
-                {/* Dropdown Menu */}
-                {showUserDropdown && (
-                  <div className="absolute right-0 mt-2 w-64 bg-white border border-slate-200 rounded-2xl shadow-xl p-3 space-y-3 z-50 animate-in fade-in zoom-in-95">
-                    <div className="border-b border-slate-100 pb-2.5">
-                      <div className="font-bold text-xs text-slate-900">{currentUser.name}</div>
-                      <div className="text-[11px] text-slate-500 truncate">{currentUser.email}</div>
-                      <div className="mt-1.5 inline-flex items-center gap-1 text-[10px] bg-slate-100 text-slate-700 font-medium px-2 py-0.5 rounded-md">
-                        <span>Connected via {currentUser.provider.toUpperCase()}</span>
-                      </div>
-                    </div>
-
-                    <div className="space-y-1 text-xs">
-                      <button
-                        onClick={() => {
-                          setShowUserDropdown(false);
-                          setShowWorkspaceAuthModal(true);
-                        }}
-                        className="w-full text-left px-2.5 py-1.5 text-slate-700 hover:bg-slate-100 rounded-lg transition-colors flex items-center justify-between"
-                      >
-                        <span>Switch Account / Provider</span>
-                        <span className="text-[10px] text-slate-400 font-mono">Google/Apple/Email</span>
-                      </button>
-                      <button
-                        onClick={handleSignOut}
-                        className="w-full text-left px-2.5 py-1.5 text-red-600 hover:bg-red-50 rounded-lg transition-colors font-medium"
-                      >
-                        Sign Out
-                      </button>
-                    </div>
-                  </div>
-                )}
-              </div>
-            ) : (
-              <button
-                onClick={() => setShowWorkspaceAuthModal(true)}
-                className="bg-slate-900 text-white hover:bg-slate-800 text-xs font-semibold px-3 py-1.5 rounded-xl transition-all"
-              >
-                Sign In
-              </button>
-            )}
-
-            {/* Ask Finaura AI Button */}
-            <button
-              onClick={() => handleOpenAI()}
-              className="bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold py-2 px-3.5 rounded-xl flex items-center gap-1.5 shadow-sm transition-all active:scale-95"
-            >
-              <Sparkles className="w-3.5 h-3.5 text-slate-300" />
-              <span className="hidden sm:inline">Ask Finaura</span>
-            </button>
-
-            {/* Restart Onboarding Test button */}
-            <button
-              onClick={() => setViewMode('onboarding')}
-              title="Re-run First-Time Experience Onboarding"
-              className="p-2 text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded-xl transition-colors"
-            >
-              <RotateCcw className="w-4 h-4" />
-            </button>
-
-            {/* Mobile Menu Button */}
-            <button
-              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              className="md:hidden p-2 text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded-xl"
-            >
-              {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
-            </button>
-          </div>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => handleOpenAI()}
+            className="p-1.5 bg-emerald-950 text-emerald-300 border border-emerald-800 rounded-lg text-xs flex items-center gap-1 font-bold cursor-pointer"
+          >
+            <Sparkles className="w-3.5 h-3.5" />
+            <span>AI</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setMobileDrawerOpen(!mobileDrawerOpen)}
+            className="p-2 text-slate-300 hover:text-white rounded-lg hover:bg-slate-800 cursor-pointer"
+            aria-label="Toggle navigation menu"
+          >
+            {mobileDrawerOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+          </button>
         </div>
+      </div>
 
-        {/* Mobile Dropdown Menu */}
-        {mobileMenuOpen && (
-          <div className="md:hidden pt-3 pb-2 border-t border-slate-200 mt-3 space-y-2 text-xs">
-            <div className="grid grid-cols-2 gap-1">
-              {navItems.map((item) => {
-                const Icon = item.icon;
-                const isActive = currentTab === item.id;
-                return (
-                  <button
-                    key={item.id}
-                    onClick={() => {
-                      setCurrentTab(item.id);
-                      setMobileMenuOpen(false);
-                    }}
-                    className={`p-2.5 rounded-lg flex items-center gap-2 text-left font-medium transition-all ${
-                      isActive
-                        ? 'bg-slate-900 text-white font-bold'
-                        : 'text-slate-600 hover:bg-slate-100'
-                    }`}
-                  >
-                    <Icon className="w-4 h-4 shrink-0" />
-                    <span>{item.label}</span>
-                  </button>
-                );
-              })}
-            </div>
-            <div className="pt-2 border-t border-slate-100 flex items-center justify-between">
-              <button
-                onClick={() => {
-                  setViewMode('public_landing');
-                  setMobileMenuOpen(false);
-                }}
-                className="text-xs font-semibold text-slate-700 hover:text-slate-900"
-              >
-                ← View Public Landing Page
-              </button>
-              <button
-                onClick={() => {
-                  setViewMode('onboarding');
-                  setMobileMenuOpen(false);
-                }}
-                className="text-xs font-semibold text-slate-700 hover:text-slate-900"
-              >
-                Re-run Onboarding
-              </button>
-            </div>
+      {/* MOBILE DRAWER OVERLAY */}
+      {mobileDrawerOpen && (
+        <div className="fixed inset-0 z-50 md:hidden bg-slate-950/80 backdrop-blur-xs flex animate-in fade-in duration-150">
+          <div className="w-72 bg-slate-900 h-full overflow-y-auto">
+            <SidebarNav
+              currentTab={currentTab}
+              currentSubTab={currentSubTab}
+              onNavigate={handleNavigate}
+              profile={profile}
+              onSelectBusiness={handleSelectBusiness}
+              currentUser={currentUser}
+              onOpenAI={(p) => {
+                setMobileDrawerOpen(false);
+                handleOpenAI(p);
+              }}
+              onOpenAuthModal={() => {
+                setMobileDrawerOpen(false);
+                setShowWorkspaceAuthModal(true);
+              }}
+              onSignOut={handleSignOut}
+              onOpenSettings={() => {
+                setMobileDrawerOpen(false);
+                setShowSettingsModal(true);
+              }}
+              onOpenNotifications={() => {
+                setMobileDrawerOpen(false);
+                setShowNotificationsModal(true);
+              }}
+              onOpenHelp={() => {
+                setMobileDrawerOpen(false);
+                setShowHelpModal(true);
+              }}
+              onViewPublicLanding={() => {
+                setMobileDrawerOpen(false);
+                setViewMode('public_landing');
+              }}
+              isCollapsed={false}
+              onToggleCollapse={() => {}}
+              invoices={invoices}
+              complianceActions={complianceActions}
+              transactions={transactions}
+            />
           </div>
-        )}
-      </header>
+          <div className="flex-1" onClick={() => setMobileDrawerOpen(false)} />
+        </div>
+      )}
 
-      {/* MAIN VIEW CONTENT CONTAINER */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 md:px-6 py-6 md:py-8">
-        {currentTab === 'dashboard' && (
-          <DashboardView
-            profile={profile}
-            onNavigate={(tab) => setCurrentTab(tab)}
-            onOpenAI={handleOpenAI}
-          />
-        )}
+      {/* DESKTOP FIXED LEFT SIDEBAR NAVIGATION */}
+      <div className="hidden md:block shrink-0 sticky top-0 h-screen overflow-y-auto">
+        <SidebarNav
+          currentTab={currentTab}
+          currentSubTab={currentSubTab}
+          onNavigate={handleNavigate}
+          profile={profile}
+          onSelectBusiness={handleSelectBusiness}
+          currentUser={currentUser}
+          onOpenAI={handleOpenAI}
+          onOpenAuthModal={() => setShowWorkspaceAuthModal(true)}
+          onSignOut={handleSignOut}
+          onOpenSettings={() => setShowSettingsModal(true)}
+          onOpenNotifications={() => setShowNotificationsModal(true)}
+          onOpenHelp={() => setShowHelpModal(true)}
+          onViewPublicLanding={() => setViewMode('public_landing')}
+          isCollapsed={isSidebarCollapsed}
+          onToggleCollapse={() => setIsSidebarCollapsed(!isSidebarCollapsed)}
+          invoices={invoices}
+          complianceActions={complianceActions}
+          transactions={transactions}
+        />
+      </div>
 
-        {currentTab === 'accounting' && (
-          <AccountingView
-            transactions={transactions}
-            onUpdateTransaction={handleUpdateTransaction}
-            onNavigate={(tab) => setCurrentTab(tab)}
-          />
-        )}
-
-        {currentTab === 'expenses' && (
-          <ExpensesView
-            expenses={expenses}
-            onNavigate={(tab) => setCurrentTab(tab)}
-            onOpenAI={handleOpenAI}
-          />
-        )}
-
-        {currentTab === 'invoices' && (
-          <InvoicingView
-            invoices={invoices}
+      {/* MAIN WORKSPACE CONTENT CONTAINER */}
+      <div className="flex-1 flex flex-col min-w-0 bg-slate-50 min-h-screen">
+        
+        {/* TOP DYNAMIC BREADCRUMB NAVIGATION BAR */}
+        <header className="sticky top-0 z-20 shadow-2xs">
+          <BreadcrumbNav
+            currentTab={currentTab}
+            currentSubTab={currentSubTab}
+            onNavigate={handleNavigate}
             profile={profile}
             currentUser={currentUser}
-            onAddInvoice={handleAddInvoice}
-            onUpdateBankDetails={handleUpdateBankDetails}
-            onNavigate={(tab) => setCurrentTab(tab)}
-          />
-        )}
-
-        {currentTab === 'compliance' && (
-          <ComplianceView
-            actions={complianceActions}
-            updates={governmentUpdates}
-            onNavigate={(tab) => setCurrentTab(tab)}
             onOpenAI={handleOpenAI}
+            onOpenAddTransaction={() => setShowAddTransactionModal(true)}
+            onOpenCreateInvoice={() => setShowCreateInvoiceModal(true)}
+            onOpenUploadDoc={() => setShowUploadDocModal(true)}
+            onOpenAskCA={() => setShowAskCAModal(true)}
+            onOpenNotifications={() => setShowNotificationsModal(true)}
           />
-        )}
+        </header>
 
-        {currentTab === 'tax' && (
-          <TaxView
-            profile={profile}
-            onNavigate={(tab) => setCurrentTab(tab)}
-            onOpenAI={handleOpenAI}
-          />
-        )}
+        {/* MAIN VIEW CONTENT ROUTER */}
+        <main className="flex-1 max-w-7xl w-full mx-auto px-4 md:px-6 py-6 md:py-8">
+          
+          {/* 1. 🏠 HOME VIEW */}
+          {(currentTab === 'home' || currentTab === 'dashboard') && (
+            <DashboardView
+              profile={profile}
+              onNavigate={handleNavigate}
+              onOpenAI={handleOpenAI}
+            />
+          )}
 
-        {currentTab === 'documents' && (
-          <DocumentsView
-            documents={documents}
-            onUploadDoc={handleUploadDoc}
-            onNavigate={(tab) => setCurrentTab(tab)}
-          />
-        )}
+          {/* 2. 💰 FINANCE WORKSPACE VIEW */}
+          {(currentTab === 'finance' ||
+            currentTab === 'accounting' ||
+            currentTab === 'expenses' ||
+            currentTab === 'invoices') && (
+            <FinanceWorkspaceView
+              profile={profile}
+              transactions={transactions}
+              invoices={invoices}
+              expensesSummary={expenses}
+              onUpdateTransaction={handleUpdateTransaction}
+              onNavigate={handleNavigate}
+              onOpenAI={handleOpenAI}
+              onOpenAddTransaction={() => setShowAddTransactionModal(true)}
+              onOpenCreateInvoice={() => setShowCreateInvoiceModal(true)}
+              initialSubTab={
+                currentSubTab ||
+                (currentTab === 'accounting' ? 'transactions' :
+                 currentTab === 'expenses' ? 'expenses' :
+                 currentTab === 'invoices' ? 'invoices' : 'overview')
+              }
+            />
+          )}
 
-        {currentTab === 'ca_services' && (
-          <CAMarketplaceView
-            activeServices={caServices}
-            onNavigate={(tab) => setCurrentTab(tab)}
-            onOpenAI={handleOpenAI}
-          />
-        )}
-      </main>
+          {/* 3. 🧾 TAX WORKFLOW & CENTER */}
+          {currentTab === 'tax' && (
+            <TaxView
+              profile={profile}
+              onNavigate={handleNavigate}
+              onOpenAI={handleOpenAI}
+            />
+          )}
 
-      {/* 20. UNIVERSAL HELP & AI COPILOT DRAWER */}
+          {/* 4. ✅ COMPLIANCE HQ */}
+          {currentTab === 'compliance' && (
+            <ComplianceView
+              actions={complianceActions}
+              updates={governmentUpdates}
+              onNavigate={handleNavigate}
+              onOpenAI={handleOpenAI}
+            />
+          )}
+
+          {/* 5. 📁 DOCUMENTS VAULT */}
+          {currentTab === 'documents' && (
+            <DocumentsView
+              documents={documents}
+              onUploadDoc={handleUploadDoc}
+              onNavigate={handleNavigate}
+            />
+          )}
+
+          {/* 6. 🤖 AI WORKSPACE */}
+          {(currentTab === 'ai' || currentTab === 'ask_ai') && (
+            <AIWorkspaceView
+              profile={profile}
+              onOpenAddTransaction={() => setShowAddTransactionModal(true)}
+              onNavigate={handleNavigate}
+            />
+          )}
+
+          {/* 7. 👨💼 PROFESSIONALS / CA MARKETPLACE */}
+          {(currentTab === 'professionals' || currentTab === 'ca_services') && (
+            <CAMarketplaceView
+              activeServices={caServices}
+              onNavigate={handleNavigate}
+              onOpenAI={handleOpenAI}
+            />
+          )}
+
+          {/* 8. 📅 CALENDAR WORKSPACE */}
+          {currentTab === 'calendar' && (
+            <CalendarWorkspaceView
+              events={calendarEvents}
+              onOpenAddTask={() => setShowAddTaskModal(true)}
+              onNavigate={handleNavigate}
+              onOpenAI={handleOpenAI}
+            />
+          )}
+
+          {/* 9. MORE SECTION VIEWS */}
+          {['customers', 'vendors', 'payroll', 'inventory', 'reports', 'integrations'].includes(currentTab) && (
+            <MoreWorkspaceView
+              section={currentTab as any}
+              profile={profile}
+              onNavigate={handleNavigate}
+              onOpenAI={handleOpenAI}
+              onOpenAddTransaction={() => setShowAddTransactionModal(true)}
+              onOpenCreateInvoice={() => setShowCreateInvoiceModal(true)}
+            />
+          )}
+
+        </main>
+      </div>
+
+      {/* UNIVERSAL HELP & AI COPILOT DRAWER */}
       <AskFinauraDrawer
         isOpen={isAIDrawerOpen}
         onClose={() => setIsAIDrawerOpen(false)}
         initialPrompt={aiPrompt}
-        onNavigate={(tab) => setCurrentTab(tab)}
+        onNavigate={handleNavigate}
+        profile={profile}
       />
 
-      {/* 28. FEATURE INTRO MODAL (IF TRIGGERED) */}
-      {introModalTab && (
-        <FeatureIntroModal
-          isOpen={true}
-          onClose={() => setIntroModalTab(null)}
-          title={
-            introModalTab === 'accounting'
-              ? 'Welcome to Smart Bookkeeping'
-              : introModalTab === 'compliance'
-              ? 'Welcome to Compliance Radar'
-              : 'Welcome to CA Marketplace'
-          }
-          whatIsThis="A zero-jargon workflow designed to keep your books and tax filings 100% compliant."
-          whyItMatters="Prevents double counting, catches invoice errors, and claims all eligible tax offsets."
-          howItWorks={[
-            'Finaura auto-scans your uploaded bank statements.',
-            'Transactions are pre-categorized with 99% accuracy.',
-            'You review items 1-by-1 in under 60 seconds.',
-          ]}
-          primaryActionLabel="GET STARTED"
-          onPrimaryAction={() => setIntroModalTab(null)}
-        />
-      )}
-      {/* 29. AUTH MODAL FOR SWITCHING / CONNECTING ACCOUNTS */}
+      {/* GUIDED 4-STEP ACTION MODALS */}
+      <AddTransactionModal
+        isOpen={showAddTransactionModal}
+        onClose={() => setShowAddTransactionModal(false)}
+        onSave={handleAddTransaction}
+      />
+
+      <UploadDocumentModal
+        isOpen={showUploadDocModal}
+        onClose={() => setShowUploadDocModal(false)}
+        onUploadComplete={handleUploadDoc}
+      />
+
+      <CreateInvoiceModal
+        isOpen={showCreateInvoiceModal}
+        onClose={() => setShowCreateInvoiceModal(false)}
+        onSave={handleAddInvoice}
+        profile={profile}
+      />
+
+      <AskCAModal
+        isOpen={showAskCAModal}
+        onClose={() => setShowAskCAModal(false)}
+        onSubmitted={() => {
+          alert('Your CA request has been submitted to ICAI-verified professionals. You will receive an update in the Professionals tab.');
+        }}
+      />
+
+      <AddTaskModal
+        isOpen={showAddTaskModal}
+        onClose={() => setShowAddTaskModal(false)}
+        onSave={handleAddCalendarTask}
+      />
+
+      <NotificationsModal
+        isOpen={showNotificationsModal}
+        onClose={() => setShowNotificationsModal(false)}
+        onNavigate={handleNavigate}
+        onOpenAI={handleOpenAI}
+      />
+
+      <SettingsModal
+        isOpen={showSettingsModal}
+        onClose={() => setShowSettingsModal(false)}
+        profile={profile}
+        onUpdateProfile={(updated) => setProfile(updated)}
+      />
+
+      <HelpModal
+        isOpen={showHelpModal}
+        onClose={() => setShowHelpModal(false)}
+        onNavigate={handleNavigate}
+        onOpenAI={handleOpenAI}
+      />
+
+      {/* AUTH MODAL FOR SWITCHING / CONNECTING ACCOUNTS */}
       <AuthModal
         isOpen={showWorkspaceAuthModal}
         onClose={() => setShowWorkspaceAuthModal(false)}

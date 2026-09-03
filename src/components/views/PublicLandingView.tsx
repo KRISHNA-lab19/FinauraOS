@@ -263,58 +263,61 @@ export const PublicLandingView: React.FC<PublicLandingProps> = ({
           id="hero-navbar"
           className="absolute top-0 left-0 right-0 z-20 w-full px-5 sm:px-8 py-4 sm:py-5 flex justify-between items-center bg-white/70 backdrop-blur-md border-b border-slate-200/50"
         >
-          {/* Brand Logo */}
-          <div
-            id="hero-logo"
-            className="flex items-center gap-3 cursor-pointer"
-            onClick={() => {
-              if (onEnterApp) onEnterApp();
-            }}
-          >
-            <FinauraLogo size="md" subtitle="FINANCIAL OS FOR BHARAT" />
-          </div>
+          {/* Left Brand Logo & Primary Navigation Links grouped together */}
+          <div className="flex items-center gap-6 lg:gap-8">
+            {/* Brand Logo */}
+            <div
+              id="hero-logo"
+              className="flex items-center gap-3 cursor-pointer shrink-0"
+              onClick={() => {
+                if (onEnterApp) onEnterApp();
+              }}
+            >
+              <FinauraLogo size="md" subtitle="FINANCIAL OS FOR BHARAT" />
+            </div>
 
-          {/* Desktop Nav Links */}
-          <nav
-            id="hero-desktop-nav"
-            className="hidden md:flex items-center gap-6 text-sm lg:text-base text-slate-700 font-medium"
-          >
-            <button
-              type="button"
-              onClick={() => scrollToSection('overview')}
-              className="hover:text-blue-600 transition-colors bg-transparent border-0 p-0 cursor-pointer"
+            {/* Desktop Nav Links (Left-aligned immediately adjacent to logo) */}
+            <nav
+              id="hero-desktop-nav"
+              className="hidden md:flex items-center gap-5 lg:gap-6 text-sm lg:text-base text-slate-700 font-medium"
             >
-              Overview
-            </button>
-            <button
-              type="button"
-              onClick={() => scrollToSection('personas')}
-              className="hover:text-blue-600 transition-colors bg-transparent border-0 p-0 cursor-pointer"
-            >
-              Personas
-            </button>
-            <button
-              type="button"
-              onClick={() => scrollToSection('architecture')}
-              className="hover:text-blue-600 transition-colors bg-transparent border-0 p-0 cursor-pointer"
-            >
-              Architecture
-            </button>
-            <button
-              type="button"
-              onClick={() => scrollToSection('savings-estimator')}
-              className="hover:text-blue-600 transition-colors bg-transparent border-0 p-0 cursor-pointer"
-            >
-              Tax Estimator
-            </button>
-            <button
-              type="button"
-              onClick={() => scrollToSection('ca-network')}
-              className="hover:text-blue-600 transition-colors bg-transparent border-0 p-0 cursor-pointer"
-            >
-              CA Network
-            </button>
-          </nav>
+              <button
+                type="button"
+                onClick={() => scrollToSection('overview')}
+                className="hover:text-blue-600 transition-colors bg-transparent border-0 p-0 cursor-pointer"
+              >
+                Overview
+              </button>
+              <button
+                type="button"
+                onClick={() => scrollToSection('personas')}
+                className="hover:text-blue-600 transition-colors bg-transparent border-0 p-0 cursor-pointer"
+              >
+                Personas
+              </button>
+              <button
+                type="button"
+                onClick={() => scrollToSection('architecture')}
+                className="hover:text-blue-600 transition-colors bg-transparent border-0 p-0 cursor-pointer"
+              >
+                Architecture
+              </button>
+              <button
+                type="button"
+                onClick={() => scrollToSection('savings-estimator')}
+                className="hover:text-blue-600 transition-colors bg-transparent border-0 p-0 cursor-pointer"
+              >
+                Tax Estimator
+              </button>
+              <button
+                type="button"
+                onClick={() => scrollToSection('ca-network')}
+                className="hover:text-blue-600 transition-colors bg-transparent border-0 p-0 cursor-pointer"
+              >
+                CA Network
+              </button>
+            </nav>
+          </div>
 
           {/* Right Header CTAs */}
           <div className="hidden md:flex items-center gap-3">
