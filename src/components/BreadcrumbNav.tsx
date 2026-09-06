@@ -23,13 +23,16 @@ import {
   BarChart3,
   PlugZap,
   Plus,
+  Link2,
+  Copy,
+  Check,
 } from 'lucide-react';
 import { NavTab, BusinessProfile, UserAccount } from '../types';
 
 interface BreadcrumbNavProps {
   currentTab: NavTab;
   currentSubTab?: string;
-  onNavigate: (tab: NavTab) => void;
+  onNavigate: (tab: NavTab, subTab?: string) => void;
   profile: BusinessProfile;
   currentUser?: UserAccount | null;
   onOpenAI: (prompt?: string) => void;
@@ -220,30 +223,58 @@ export const BreadcrumbNav: React.FC<BreadcrumbNavProps> = ({
   onOpenNotifications,
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
+  const [copied, setCopied] = useState(false);
   const meta = TAB_METADATA[currentTab] || TAB_METADATA.home;
   const Icon = meta.icon;
+
+  const currentPath = `/workspace/${currentTab}${currentSubTab ? `/${currentSubTab}` : ''}`;
+  const currentUrlHash = `#${currentPath}`;
+
+  const handleCopyUrl = async () => {
+    try {
+      const fullUrl = `${window.location.origin}${window.location.pathname}${currentUrlHash}`;
+      await navigator.clipboard.writeText(fullUrl);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    }
+  };
 
   return (
     <div className="bg-white border-b border-slate-200/90 px-4 md:px-6 py-3 transition-colors">
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-        {/* Left: Breadcrumbs hierarchy & active tab indicator (left-aligned) */}
+        {/* Left: Breadcrumbs hierarchy & active tab indicator with direct URL links */}
         <div className="flex items-center gap-2 text-xs flex-wrap min-w-0 justify-start">
-          <button
-            type="button"
-            onClick={() => onNavigate('home')}
-            className="flex items-center gap-1.5 font-bold text-slate-500 hover:text-slate-900 cursor-pointer transition-colors"
+          <a
+            href="#/workspace/home"
+            onClick={(e) => {
+              e.preventDefault();
+              onNavigate('home');
+            }}
+            className="flex items-center gap-1.5 font-bold text-slate-500 hover:text-blue-600 cursor-pointer transition-colors px-1.5 py-1 rounded-md hover:bg-slate-100"
+            title="Navigate to #/workspace/home"
           >
             <Home className="w-3.5 h-3.5" />
             <span>{profile.businessName}</span>
-          </button>
+          </a>
 
           <ChevronRight className="w-3.5 h-3.5 text-slate-300 shrink-0" />
 
-          <span className="text-slate-400 font-medium">{meta.category}</span>
+          <span className="text-slate-400 font-medium px-0.5">{meta.category}</span>
 
           <ChevronRight className="w-3.5 h-3.5 text-slate-300 shrink-0" />
 
-          <div className="flex items-center gap-1.5 font-bold text-slate-900 bg-slate-100/90 px-2.5 py-1 rounded-lg border border-slate-200/60">
+          <a
+            href={currentUrlHash}
+            onClick={(e) => {
+              e.preventDefault();
+              onNavigate(currentTab, currentSubTab);
+            }}
+            className="flex items-center gap-1.5 font-bold text-slate-900 bg-slate-100 hover:bg-slate-200/80 px-2.5 py-1 rounded-lg border border-slate-200/60 transition-all cursor-pointer shadow-2xs"
+            title={`Active route: ${currentUrlHash}`}
+          >
             <Icon className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
             <span>{meta.label}</span>
             {currentSubTab && (
@@ -251,6 +282,36 @@ export const BreadcrumbNav: React.FC<BreadcrumbNavProps> = ({
                 / {currentSubTab}
               </span>
             )}
+          </a>
+
+          {/* Direct URL redirection link reflecting the navigation */}
+          <div className="hidden sm:inline-flex items-center gap-1 ml-1 pl-2 border-l border-slate-200">
+            <a
+              href={currentUrlHash}
+              onClick={(e) => {
+                e.preventDefault();
+                onNavigate(currentTab, currentSubTab);
+              }}
+              className="inline-flex items-center gap-1 text-[11px] font-mono text-slate-500 hover:text-blue-600 bg-slate-50 hover:bg-blue-50/70 px-2 py-0.5 rounded-md border border-slate-200/80 hover:border-blue-300 transition-all cursor-pointer group"
+              title="Click to navigate or copy this URL link"
+            >
+              <Link2 className="w-3 h-3 text-slate-400 group-hover:text-blue-500 shrink-0" />
+              <span className="text-slate-600 group-hover:text-blue-700 font-medium">
+                {currentPath}
+              </span>
+            </a>
+            <button
+              type="button"
+              onClick={handleCopyUrl}
+              className="p-1 text-slate-400 hover:text-slate-700 rounded hover:bg-slate-100 transition-colors cursor-pointer"
+              title={copied ? "Copied!" : "Copy URL link"}
+            >
+              {copied ? (
+                <Check className="w-3 h-3 text-emerald-600" />
+              ) : (
+                <Copy className="w-3 h-3" />
+              )}
+            </button>
           </div>
         </div>
 

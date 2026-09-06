@@ -126,10 +126,56 @@ export default function App() {
     return () => clearTimeout(timer);
   }, []);
 
+  // URL Hash Synchronizer: Parses tab and subTab from window.location.hash
+  useEffect(() => {
+    const handleHashChange = () => {
+      const rawHash = window.location.hash.replace(/^#\/?/, '');
+      if (!rawHash || rawHash === 'landing') {
+        setViewMode('public_landing');
+        return;
+      }
+      if (rawHash === 'onboarding') {
+        setViewMode('onboarding');
+        return;
+      }
+
+      const cleanPath = rawHash.replace(/^workspace\//, '');
+      const [tabPart, subTabPart] = cleanPath.split('/');
+      const validTabs: NavTab[] = [
+        'home', 'dashboard', 'finance', 'accounting', 'expenses', 'invoices',
+        'receivables', 'payables', 'cashflow', 'tax', 'compliance', 'documents',
+        'ai', 'ask_ai', 'professionals', 'ca_services', 'calendar', 'customers',
+        'vendors', 'payroll', 'inventory', 'reports', 'integrations', 'settings',
+        'notifications', 'help'
+      ];
+
+      if (validTabs.includes(tabPart as NavTab)) {
+        setViewMode('workspace');
+        setCurrentTab(tabPart as NavTab);
+        setCurrentSubTab(subTabPart || undefined);
+      }
+    };
+
+    // If user loaded with a specific route in hash, reflect it
+    if (window.location.hash && window.location.hash !== '#/landing') {
+      handleHashChange();
+    }
+
+    window.addEventListener('hashchange', handleHashChange);
+    return () => window.removeEventListener('hashchange', handleHashChange);
+  }, []);
+
   const handleNavigate = (tab: NavTab, subTab?: string) => {
     setCurrentTab(tab);
     setCurrentSubTab(subTab);
     setMobileDrawerOpen(false);
+
+    // Reflect navigation directly in browser URL hash
+    const targetHash = subTab ? `#/workspace/${tab}/${subTab}` : `#/workspace/${tab}`;
+    if (window.location.hash !== targetHash) {
+      window.location.hash = targetHash;
+    }
+
     // Scroll to top on navigation
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -146,11 +192,13 @@ export default function App() {
     }
     setViewMode('workspace');
     setCurrentTab('home');
+    window.location.hash = '#/workspace/home';
   };
 
   const handleSignOut = () => {
     setCurrentUser(null);
     setViewMode('public_landing');
+    window.location.hash = '#/landing';
   };
 
   const handleSelectBusiness = (business: BusinessProfile) => {
@@ -203,9 +251,11 @@ export default function App() {
           }
           setViewMode('workspace');
           setCurrentTab('home');
+          window.location.hash = '#/workspace/home';
         }}
         onStartOnboarding={() => {
           setViewMode('onboarding');
+          window.location.hash = '#/onboarding';
         }}
         onAuthenticate={handleAuthSuccess}
       />
