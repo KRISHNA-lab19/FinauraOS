@@ -72,7 +72,7 @@ export default function App() {
   const [isInitializing, setIsInitializing] = useState(true);
 
   // Application view mode: 'public_landing' | 'workspace' | 'onboarding'
-  const [viewMode, setViewMode] = useState<'public_landing' | 'workspace' | 'onboarding'>('workspace');
+  const [viewMode, setViewMode] = useState<'public_landing' | 'workspace' | 'onboarding'>('public_landing');
   const [currentTab, setCurrentTab] = useState<NavTab>('home');
   const [currentSubTab, setCurrentSubTab] = useState<string | undefined>(undefined);
 

@@ -330,11 +330,11 @@ export const PublicLandingView: React.FC<PublicLandingProps> = ({
             </button>
             <button
               type="button"
+              id="hero-nav-launch-btn"
               onClick={() => {
-                if (onStartOnboarding) onStartOnboarding();
-                else if (onEnterApp) onEnterApp();
+                if (onEnterApp) onEnterApp();
               }}
-              className="inline-flex items-center gap-1.5 px-4 py-2 bg-slate-900 text-white rounded-full text-xs font-semibold hover:bg-black transition-all shadow-sm"
+              className="inline-flex items-center gap-1.5 px-4 py-2 bg-slate-900 text-white rounded-full text-xs font-semibold hover:bg-black transition-all shadow-sm cursor-pointer active:scale-95"
             >
               <span>Launch OS</span>
               <ArrowRight className="w-3.5 h-3.5" />
@@ -465,6 +465,39 @@ export const PublicLandingView: React.FC<PublicLandingProps> = ({
               )}
             </p>
 
+            {/* Primary Enter OS CTA Button Group */}
+            <div
+              id="hero-primary-enter-cta-group"
+              className="flex flex-wrap items-center gap-3 mb-4"
+              style={{
+                opacity: pillsVisible ? 1 : 0,
+                transform: pillsVisible ? 'translateY(0)' : 'translateY(8px)',
+                transition: 'opacity 0.4s ease, transform 0.4s ease',
+              }}
+            >
+              <button
+                type="button"
+                id="hero-primary-enter-app-button"
+                onClick={() => {
+                  if (onEnterApp) onEnterApp();
+                }}
+                className="inline-flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-700 text-white text-sm sm:text-base font-semibold px-6 py-3 rounded-full shadow-lg hover:shadow-xl transition-all duration-200 cursor-pointer active:scale-95"
+              >
+                <span>Enter Financial OS</span>
+                <ArrowRight className="w-4 h-4" />
+              </button>
+
+              <button
+                type="button"
+                id="hero-explore-features-button"
+                onClick={() => scrollToSection('overview')}
+                className="inline-flex items-center justify-center gap-1.5 text-slate-800 hover:text-slate-950 text-xs sm:text-sm font-medium px-4 py-3 rounded-full bg-white/80 hover:bg-white backdrop-blur-md border border-slate-200/90 transition-all cursor-pointer shadow-xs"
+              >
+                <span>Explore Features</span>
+                <ChevronRight className="w-3.5 h-3.5 text-slate-500" />
+              </button>
+            </div>
+
             {/* Action Pills Container */}
             <div
               id="hero-action-pills"
@@ -577,11 +610,11 @@ export const PublicLandingView: React.FC<PublicLandingProps> = ({
           <div className="flex flex-col sm:flex-row items-center gap-3.5 w-full sm:w-auto justify-center mb-14">
             <button
               type="button"
+              id="overview-get-started-btn"
               onClick={() => {
-                if (onStartOnboarding) onStartOnboarding();
-                else if (onEnterApp) onEnterApp();
+                if (onEnterApp) onEnterApp();
               }}
-              className="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 bg-blue-600 hover:bg-blue-700 text-white text-base font-semibold px-7 py-3.5 rounded-full transition-all shadow-md hover:shadow-lg active:scale-98"
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 bg-blue-600 hover:bg-blue-700 text-white text-base font-semibold px-7 py-3.5 rounded-full transition-all shadow-md hover:shadow-lg active:scale-98 cursor-pointer"
             >
               <span>Get Started Free</span>
               <ArrowRight className="w-4 h-4" />
