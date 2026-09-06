@@ -274,8 +274,10 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         {/* Minimalist Divider */}
         {mode !== 'forgot_password' && (
           <div className="relative flex items-center justify-center my-6">
-            <div className="border-t border-slate-200/80 w-full"></div>
-            <span className="bg-white px-3.5 text-xs text-slate-400 font-normal">
+            <div className="absolute inset-0 flex items-center" aria-hidden="true">
+              <div className="w-full border-t border-slate-200/80" />
+            </div>
+            <span className="relative z-10 bg-white px-3.5 text-xs text-slate-400 font-normal text-center select-none">
               or continue with email
             </span>
           </div>
