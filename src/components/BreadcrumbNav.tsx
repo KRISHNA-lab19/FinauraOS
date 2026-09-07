@@ -195,6 +195,12 @@ const TAB_METADATA: Record<NavTab, TabMeta> = {
     icon: Building2,
     description: 'Entity profile, GSTIN, banking and security settings',
   },
+  billing: {
+    label: 'Plan & Billing',
+    category: 'Workspace Management',
+    icon: CreditCard,
+    description: 'Manage subscription tier, monitor usage quotas, and download GST tax invoices',
+  },
   help: {
     label: 'Help & Knowledge Hub',
     category: 'Support',
@@ -317,6 +323,21 @@ export const BreadcrumbNav: React.FC<BreadcrumbNavProps> = ({
 
         {/* Right / Side: Quick actions, Universal search & AI */}
         <div className="flex items-center gap-2.5 flex-wrap justify-start md:justify-end">
+          {/* Supabase Connection Status Pill */}
+          <a
+            href="#/workspace/integrations"
+            onClick={(e) => {
+              e.preventDefault();
+              onNavigate('integrations');
+            }}
+            className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 bg-emerald-50 hover:bg-emerald-100/80 border border-emerald-200/80 rounded-xl text-xs font-semibold text-emerald-800 transition-colors shadow-2xs"
+            title="Supabase PostgreSQL & Auth Connected (Project: vnopxarfmzzmygsqsdhq)"
+          >
+            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+            <span className="font-bold">Supabase</span>
+            <span className="text-[10px] text-emerald-600 font-mono hidden md:inline">vnopxarfmzzmygsqsdhq</span>
+          </a>
+
           {/* Quick Universal Search Input */}
           <div className="relative hidden lg:block">
             <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />

@@ -1,12 +1,15 @@
 import React, { useState } from 'react';
-import { X, Settings, Building2, Shield, Lock, CreditCard, Sparkles, CheckCircle2, User, Key } from 'lucide-react';
-import { BusinessProfile } from '../../types';
+import { X, Settings, Building2, Shield, Lock, CreditCard, Sparkles, CheckCircle2, User, Key, ArrowRight } from 'lucide-react';
+import { BusinessProfile, UserSubscription } from '../../types';
+import { getPlan } from '../../lib/plans';
 
 interface SettingsModalProps {
   isOpen: boolean;
   onClose: () => void;
   profile: BusinessProfile;
   onUpdateProfile: (profile: BusinessProfile) => void;
+  subscription?: UserSubscription;
+  onNavigateToBilling?: () => void;
 }
 
 export const SettingsModal: React.FC<SettingsModalProps> = ({
@@ -14,8 +17,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onClose,
   profile,
   onUpdateProfile,
+  subscription,
+  onNavigateToBilling,
 }) => {
-  const [activeTab, setActiveTab] = useState<'entity' | 'tax' | 'bank' | 'security'>('entity');
+  const [activeTab, setActiveTab] = useState<'entity' | 'tax' | 'bank' | 'security' | 'billing'>('entity');
   const [businessName, setBusinessName] = useState(profile.businessName);
   const [gstin, setGstin] = useState(profile.gstin || '');
   const [state, setState] = useState(profile.state);
@@ -100,6 +105,15 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             }`}
           >
             Encryption & Compliance
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('billing')}
+            className={`pb-2 border-b-2 transition-all ${
+              activeTab === 'billing' ? 'border-emerald-600 text-emerald-700' : 'border-transparent text-slate-500 hover:text-slate-900'
+            }`}
+          >
+            Plan &amp; Billing
           </button>
         </div>
 
@@ -201,6 +215,50 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 <p className="text-slate-600 leading-relaxed">
                   Financial records are isolated per entity with role-based access. Gemini 3.7 AI operates server-side with strict parameters.
                 </p>
+              </div>
+            </div>
+          )}
+
+          {activeTab === 'billing' && (
+            <div className="space-y-4">
+              <div className="p-4 bg-slate-900 text-white rounded-xl border border-slate-800 space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-[10px] font-bold text-emerald-400 uppercase tracking-wider">
+                    Current Active Tier
+                  </span>
+                  <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
+                    {subscription?.status || 'Active'}
+                  </span>
+                </div>
+                <div className="flex items-baseline justify-between">
+                  <h4 className="text-xl font-black">
+                    FINAURA {getPlan(subscription?.planId || 'growth').name.toUpperCase()}
+                  </h4>
+                  <span className="text-sm font-bold text-slate-300">
+                    ₹{getPlan(subscription?.planId || 'growth').priceMonthly}/mo
+                  </span>
+                </div>
+                <p className="text-xs text-slate-300">
+                  {getPlan(subscription?.planId || 'growth').purpose}
+                </p>
+              </div>
+
+              <div className="bg-slate-50 p-3.5 rounded-xl border border-slate-200 flex items-center justify-between text-xs">
+                <div>
+                  <span className="font-bold text-slate-800 block">Need full invoice history &amp; usage meters?</span>
+                  <span className="text-slate-500">Access the full Plan &amp; Billing workspace.</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    if (onNavigateToBilling) onNavigateToBilling();
+                  }}
+                  className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold flex items-center gap-1 cursor-pointer"
+                >
+                  <span>Open Billing HQ</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </button>
               </div>
             </div>
           )}

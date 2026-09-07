@@ -18,12 +18,13 @@ import {
   ShieldCheck,
   Zap,
 } from 'lucide-react';
-import { BusinessProfile, UserPersona, BusinessType, GSTStatus } from '../types';
+import { BusinessProfile, UserPersona, BusinessType, GSTStatus, PlanTier } from '../types';
 import { initialBusinessProfile } from '../data/initialData';
 import { FinauraLogo } from './FinauraLogo';
+import { getRecommendedPlan, getPlan } from '../lib/plans';
 
 interface OnboardingFlowProps {
-  onComplete: (profile: BusinessProfile) => void;
+  onComplete: (profile: BusinessProfile, chosenPlan?: PlanTier) => void;
   onBack?: () => void;
   initialProfile?: BusinessProfile;
 }
@@ -33,8 +34,8 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
   onBack,
   initialProfile = initialBusinessProfile,
 }) => {
-  // Stage in onboarding: 'welcome' | 'business' | 'finance' | 'import' | 'ai_scan' | 'first_moment'
-  const [stage, setStage] = useState<'welcome' | 'business' | 'finance' | 'import' | 'ai_scan' | 'first_moment'>('welcome');
+  // Stage in onboarding: 'welcome' | 'business' | 'finance' | 'import' | 'ai_scan' | 'first_moment' | 'plan_recommendation'
+  const [stage, setStage] = useState<'welcome' | 'business' | 'finance' | 'import' | 'ai_scan' | 'first_moment' | 'plan_recommendation'>('welcome');
   
   // Profile form data
   const [profile, setProfile] = useState<BusinessProfile>(initialProfile || initialBusinessProfile);
@@ -642,18 +643,95 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
 
             <div className="pt-4 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-3">
               <span className="text-xs text-slate-500">
-                Onboarding complete. Entering your guided workspace.
+                Baseline structured. Next: tailored plan recommendation.
               </span>
               <button
-                onClick={() => onComplete(profile)}
+                onClick={() => setStage('plan_recommendation')}
                 className="w-full sm:w-auto bg-slate-900 text-white hover:bg-slate-800 font-semibold text-sm py-3 px-8 rounded-xl flex items-center justify-center gap-2 shadow-sm transition-all"
               >
-                <span>OPEN MY FINAURA WORKSPACE</span>
+                <span>CONTINUE TO PLAN SETUP</span>
                 <ArrowRight className="w-4 h-4" />
               </button>
             </div>
           </div>
         )}
+
+        {/* 07. POST-ONBOARDING PLAN RECOMMENDATION (Phase 6) */}
+        {stage === 'plan_recommendation' && (() => {
+          const recommendation = getRecommendedPlan(profile);
+          const recPlan = getPlan(recommendation.recommendedPlan);
+
+          return (
+            <div className="space-y-6 animate-in fade-in duration-200">
+              <div className="flex items-center gap-2">
+                <span className="flex items-center gap-1.5 px-3 py-1 bg-emerald-50 text-emerald-800 text-xs font-bold rounded-full uppercase tracking-wider font-geist border border-emerald-200">
+                  <Sparkles className="w-3.5 h-3.5 text-emerald-600" />
+                  TAILORED PLAN RECOMMENDATION
+                </span>
+              </div>
+
+              <div>
+                <h2 className="text-2xl md:text-3xl font-black text-slate-900 font-geist tracking-tight">
+                  RECOMMENDED FOR {profile.businessName.toUpperCase()}: {recPlan.name.toUpperCase()}
+                </h2>
+                <p className="text-xs sm:text-sm text-slate-600 mt-1.5 leading-relaxed">
+                  {recommendation.primaryReason}
+                </p>
+              </div>
+
+              {/* Recommended Plan Showcase Box */}
+              <div className="bg-gradient-to-br from-slate-900 to-slate-950 text-white p-6 rounded-2xl border border-slate-800 shadow-lg space-y-4">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <span className="text-xs text-emerald-400 font-bold uppercase tracking-wider">
+                      Optimal Plan Tier
+                    </span>
+                    <h3 className="text-2xl font-black text-white">{recPlan.name} Plan</h3>
+                  </div>
+                  <div className="text-right">
+                    <span className="text-3xl font-extrabold text-white">
+                      ₹{recPlan.priceMonthly.toLocaleString('en-IN')}
+                    </span>
+                    <span className="text-xs text-slate-400">/mo</span>
+                  </div>
+                </div>
+
+                <div className="pt-3 border-t border-slate-800 space-y-2 text-xs">
+                  <span className="text-slate-400 block font-semibold">
+                    Why this tier matches your profile:
+                  </span>
+                  {recommendation.supportingReasons.map((reason, idx) => (
+                    <div key={idx} className="flex items-start gap-2 text-slate-200">
+                      <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+                      <span>{reason}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Action Buttons */}
+              <div className="space-y-3 pt-2">
+                <button
+                  onClick={() => onComplete(profile, recPlan.id)}
+                  className="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm py-3.5 px-6 rounded-xl flex items-center justify-center gap-2 shadow-sm transition-all cursor-pointer"
+                >
+                  <span>ENTER WORKSPACE WITH {recPlan.name.toUpperCase()}</span>
+                  <ArrowRight className="w-4 h-4" />
+                </button>
+
+                <div className="text-center">
+                  <button
+                    type="button"
+                    onClick={() => onComplete(profile, 'free')}
+                    className="text-xs text-slate-500 hover:text-slate-800 font-semibold underline cursor-pointer"
+                  >
+                    Or start with Free Plan (Upgrade anytime with 1-click)
+                  </button>
+                </div>
+              </div>
+            </div>
+          );
+        })()}
       </div>
     </div>
   );

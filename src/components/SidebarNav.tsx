@@ -27,6 +27,7 @@ import {
   ExternalLink,
   ChevronLeft,
   Briefcase,
+  CreditCard,
 } from 'lucide-react';
 import {
   NavTab,
@@ -58,6 +59,7 @@ interface SidebarNavProps {
   invoices?: Invoice[];
   complianceActions?: ComplianceAction[];
   transactions?: Transaction[];
+  currentPlanId?: string;
 }
 
 export const SidebarNav: React.FC<SidebarNavProps> = ({
@@ -79,6 +81,7 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
   invoices = [],
   complianceActions = [],
   transactions = [],
+  currentPlanId = 'growth',
 }) => {
   const [showBusinessDropdown, setShowBusinessDropdown] = useState(false);
   const [expandedCategories, setExpandedCategories] = useState<Record<string, boolean>>({
@@ -634,6 +637,28 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
           </div>
           {!isCollapsed && (
             <span className="w-2 h-2 rounded-full bg-emerald-500" />
+          )}
+        </button>
+
+        {/* Plan & Billing */}
+        <button
+          type="button"
+          onClick={() => onNavigate('billing')}
+          className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium cursor-pointer transition-colors ${
+            currentTab === 'billing'
+              ? 'bg-slate-800 text-emerald-400 font-bold'
+              : 'text-slate-400 hover:text-white hover:bg-slate-800/60'
+          }`}
+          title="Plan & Billing"
+        >
+          <div className="flex items-center gap-3">
+            <CreditCard className="w-4 h-4 shrink-0 text-slate-400" />
+            {!isCollapsed && <span>Plan &amp; Billing</span>}
+          </div>
+          {!isCollapsed && (
+            <span className="text-[9px] font-extrabold uppercase px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
+              {currentPlanId.toUpperCase()}
+            </span>
           )}
         </button>
 

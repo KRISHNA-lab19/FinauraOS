@@ -69,8 +69,11 @@ export type NavTab =
   | 'reports'
   | 'integrations'
   | 'settings'
+  | 'billing'
   | 'notifications'
   | 'help';
+
+export * from './types/subscription';
 
 export interface CalendarEventItem {
   id: string;

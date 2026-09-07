@@ -27,6 +27,7 @@ import {
 } from 'lucide-react';
 import { NavTab, BusinessProfile } from '../types';
 import { solveQueryLocally } from '../utils/statutorySolver';
+import { subscriptionManager } from '../lib/subscription';
 
 interface AskFinauraDrawerProps {
   isOpen: boolean;
@@ -249,6 +250,7 @@ export const AskFinauraDrawer: React.FC<AskFinauraDrawerProps> = ({
       clearTimeout(stageTimer2);
       
       const localSolution = solveQueryLocally(userMessage, profile);
+      subscriptionManager.incrementAIQuestionsUsed();
       setMessages((prev) => [
         ...prev,
         {
@@ -437,6 +439,9 @@ export const AskFinauraDrawer: React.FC<AskFinauraDrawerProps> = ({
                     <span className="text-[10px] font-mono font-bold bg-emerald-950 text-emerald-300 border border-emerald-800/80 px-2 py-0.5 rounded-full flex items-center gap-1">
                       <Scale className="w-2.5 h-2.5 text-emerald-400" />
                       Income Tax Act 2025
+                    </span>
+                    <span className="text-[10px] font-semibold bg-slate-800 text-slate-300 border border-slate-700 px-2 py-0.5 rounded-full">
+                      {subscriptionManager.getAIQuestionsUsed()} / 75 questions used
                     </span>
                   </div>
                   <p className="text-[11px] text-slate-400">

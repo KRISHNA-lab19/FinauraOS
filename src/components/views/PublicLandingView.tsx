@@ -29,18 +29,21 @@ import {
 import { FinauraLogo } from '../FinauraLogo';
 import { AuthModal } from '../AuthModal';
 import { useTypewriter } from '../../hooks/useTypewriter';
-import { UserPersona, UserAccount } from '../../types';
+import { UserPersona, UserAccount, PlanTier, BillingCycle } from '../../types';
+import { PublicPricingSection } from '../pricing/PublicPricingSection';
 
 interface PublicLandingProps {
   onEnterApp?: (persona?: UserPersona, businessName?: string) => void;
   onStartOnboarding?: () => void;
   onAuthenticate?: (user: UserAccount, persona?: UserPersona, businessName?: string) => void;
+  onSelectPlan?: (planId: PlanTier, cycle: BillingCycle) => void;
 }
 
 export const PublicLandingView: React.FC<PublicLandingProps> = ({
   onEnterApp,
   onStartOnboarding,
   onAuthenticate,
+  onSelectPlan,
 }) => {
   const [selectedPersona, setSelectedPersona] = useState<UserPersona>('freelancer');
   const [showAuthModal, setShowAuthModal] = useState(false);
@@ -290,13 +293,6 @@ export const PublicLandingView: React.FC<PublicLandingProps> = ({
               </button>
               <button
                 type="button"
-                onClick={() => scrollToSection('personas')}
-                className="hover:text-blue-600 transition-colors bg-transparent border-0 p-0 cursor-pointer"
-              >
-                Personas
-              </button>
-              <button
-                type="button"
                 onClick={() => scrollToSection('architecture')}
                 className="hover:text-blue-600 transition-colors bg-transparent border-0 p-0 cursor-pointer"
               >
@@ -315,6 +311,13 @@ export const PublicLandingView: React.FC<PublicLandingProps> = ({
                 className="hover:text-blue-600 transition-colors bg-transparent border-0 p-0 cursor-pointer"
               >
                 CA Network
+              </button>
+              <button
+                type="button"
+                onClick={() => scrollToSection('pricing')}
+                className="hover:text-blue-600 transition-colors bg-transparent border-0 p-0 cursor-pointer"
+              >
+                Pricing
               </button>
             </nav>
           </div>
@@ -388,16 +391,6 @@ export const PublicLandingView: React.FC<PublicLandingProps> = ({
             type="button"
             onClick={() => {
               setMobileMenuOpen(false);
-              scrollToSection('personas');
-            }}
-            className="text-left text-2xl font-semibold text-slate-900 hover:text-blue-600 transition-colors bg-transparent border-0 p-0"
-          >
-            Personas
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setMobileMenuOpen(false);
               scrollToSection('architecture');
             }}
             className="text-left text-2xl font-semibold text-slate-900 hover:text-blue-600 transition-colors bg-transparent border-0 p-0"
@@ -423,6 +416,16 @@ export const PublicLandingView: React.FC<PublicLandingProps> = ({
             className="text-left text-2xl font-semibold text-slate-900 hover:text-blue-600 transition-colors bg-transparent border-0 p-0"
           >
             CA Network
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setMobileMenuOpen(false);
+              scrollToSection('pricing');
+            }}
+            className="text-left text-2xl font-semibold text-slate-900 hover:text-blue-600 transition-colors bg-transparent border-0 p-0"
+          >
+            Pricing
           </button>
           <button
             type="button"
@@ -1068,7 +1071,21 @@ export const PublicLandingView: React.FC<PublicLandingProps> = ({
         </div>
       </section>
 
-      {/* 8. FOOTER */}
+      {/* 8. PUBLIC PRICING & SUBSCRIPTION SECTION */}
+      <PublicPricingSection
+        onSelectPlan={(planId, cycle) => {
+          if (onSelectPlan) {
+            onSelectPlan(planId, cycle);
+          } else if (onEnterApp) {
+            onEnterApp(selectedPersona, currentPersonaData.demoBusinessName);
+          }
+        }}
+        onExploreCAPro={() => {
+          scrollToSection('ca-network');
+        }}
+      />
+
+      {/* 9. FOOTER */}
       <footer className="bg-white border-t border-slate-200 py-12 px-4 sm:px-6 lg:px-8 text-xs text-slate-500">
         <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-6">
           <div className="flex items-center gap-3">
@@ -1083,9 +1100,6 @@ export const PublicLandingView: React.FC<PublicLandingProps> = ({
             <a href="#the-problem" className="hover:text-slate-900 transition-colors">
               The Problem
             </a>
-            <a href="#personas" className="hover:text-slate-900 transition-colors">
-              Personas
-            </a>
             <a href="#architecture" className="hover:text-slate-900 transition-colors">
               Architecture
             </a>
@@ -1094,6 +1108,9 @@ export const PublicLandingView: React.FC<PublicLandingProps> = ({
             </a>
             <a href="#ca-network" className="hover:text-slate-900 transition-colors">
               CA Network
+            </a>
+            <a href="#pricing" className="hover:text-slate-900 transition-colors">
+              Pricing
             </a>
           </div>
         </div>

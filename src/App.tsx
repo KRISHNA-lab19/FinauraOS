@@ -26,9 +26,22 @@ import {
   CAServiceRequest,
   ExpenseCategorySummary,
   CalendarEventItem,
+  UserSubscription,
+  BillingInvoice,
+  PlanTier,
+  BillingCycle,
 } from './types';
+import { subscriptionManager } from './lib/subscription';
+import { SubscriptionBillingView } from './components/views/SubscriptionBillingView';
 import { FinauraLogo } from './components/FinauraLogo';
 import { AuthModal } from './components/AuthModal';
+import {
+  supabase,
+  mapSupabaseUserToAccount,
+  supabaseSignOut,
+  syncTransactionsWithSupabase,
+  syncInvoicesWithSupabase,
+} from './lib/supabase';
 import {
   initialBusinessProfile,
   sampleTransactions,
@@ -87,6 +100,30 @@ export default function App() {
   const [expenses, setExpenses] = useState<ExpenseCategorySummary[]>(sampleExpensesSummary);
   const [calendarEvents, setCalendarEvents] = useState<CalendarEventItem[]>(sampleCalendarEvents);
 
+  // Subscription & Billing State (Phases 7, 8, 9, 10, 11)
+  const [subscription, setSubscription] = useState<UserSubscription>(() =>
+    subscriptionManager.getSubscription()
+  );
+  const [billingInvoices, setBillingInvoices] = useState<BillingInvoice[]>(() =>
+    subscriptionManager.getBillingInvoices()
+  );
+
+  const usageMetrics = subscriptionManager.getUsageMetrics(
+    subscription.planId,
+    invoices.length,
+    documents.length
+  );
+
+  const handleUpdateSubscription = (updatedSub: UserSubscription) => {
+    setSubscription(updatedSub);
+    subscriptionManager.saveSubscription(updatedSub);
+  };
+
+  const handleAddBillingInvoice = (newInvoice: BillingInvoice) => {
+    const updated = subscriptionManager.addBillingInvoice(newInvoice);
+    setBillingInvoices(updated);
+  };
+
   // Authenticated User Session State
   const [currentUser, setCurrentUser] = useState<UserAccount | null>({
     id: 'usr_default_01',
@@ -126,6 +163,29 @@ export default function App() {
     return () => clearTimeout(timer);
   }, []);
 
+  // Check for active Supabase session on startup and subscribe to auth state changes
+  useEffect(() => {
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      if (session?.user) {
+        const userAccount = mapSupabaseUserToAccount(session.user);
+        setCurrentUser(userAccount);
+      }
+    });
+
+    const { data: authListener } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (session?.user) {
+        const userAccount = mapSupabaseUserToAccount(session.user);
+        setCurrentUser(userAccount);
+      } else if (_event === 'SIGNED_OUT') {
+        setCurrentUser(null);
+      }
+    });
+
+    return () => {
+      authListener?.subscription?.unsubscribe();
+    };
+  }, []);
+
   // URL Hash Synchronizer: Parses tab and subTab from window.location.hash
   useEffect(() => {
     const handleHashChange = () => {
@@ -146,7 +206,7 @@ export default function App() {
         'receivables', 'payables', 'cashflow', 'tax', 'compliance', 'documents',
         'ai', 'ask_ai', 'professionals', 'ca_services', 'calendar', 'customers',
         'vendors', 'payroll', 'inventory', 'reports', 'integrations', 'settings',
-        'notifications', 'help'
+        'billing', 'notifications', 'help'
       ];
 
       if (validTabs.includes(tabPart as NavTab)) {
@@ -195,7 +255,8 @@ export default function App() {
     window.location.hash = '#/workspace/home';
   };
 
-  const handleSignOut = () => {
+  const handleSignOut = async () => {
+    await supabaseSignOut();
     setCurrentUser(null);
     setViewMode('public_landing');
     window.location.hash = '#/landing';
@@ -206,17 +267,27 @@ export default function App() {
   };
 
   const handleUpdateTransaction = (id: string, updates: Partial<Transaction>) => {
-    setTransactions((prev) =>
-      prev.map((tx) => (tx.id === id ? { ...tx, ...updates } : tx))
-    );
+    setTransactions((prev) => {
+      const updated = prev.map((tx) => (tx.id === id ? { ...tx, ...updates } : tx));
+      syncTransactionsWithSupabase(updated);
+      return updated;
+    });
   };
 
   const handleAddTransaction = (newTx: Transaction) => {
-    setTransactions((prev) => [newTx, ...prev]);
+    setTransactions((prev) => {
+      const updated = [newTx, ...prev];
+      syncTransactionsWithSupabase(updated);
+      return updated;
+    });
   };
 
   const handleAddInvoice = (newInvoice: Invoice) => {
-    setInvoices((prev) => [newInvoice, ...prev]);
+    setInvoices((prev) => {
+      const updated = [newInvoice, ...prev];
+      syncInvoicesWithSupabase(updated);
+      return updated;
+    });
   };
 
   const handleUploadDoc = (newDoc: UploadedDoc) => {
@@ -258,6 +329,18 @@ export default function App() {
           window.location.hash = '#/onboarding';
         }}
         onAuthenticate={handleAuthSuccess}
+        onSelectPlan={(planId, cycle) => {
+          const updatedSub: UserSubscription = {
+            ...subscription,
+            planId,
+            billingCycle: cycle,
+            status: 'active',
+          };
+          handleUpdateSubscription(updatedSub);
+          setViewMode('workspace');
+          setCurrentTab('billing');
+          window.location.hash = '#/workspace/billing';
+        }}
       />
     );
   }
@@ -267,8 +350,14 @@ export default function App() {
     return (
       <OnboardingFlow
         initialProfile={profile}
-        onComplete={(newProfile) => {
+        onComplete={(newProfile, chosenPlan) => {
           setProfile(newProfile);
+          if (chosenPlan) {
+            handleUpdateSubscription({
+              ...subscription,
+              planId: chosenPlan,
+            });
+          }
           setViewMode('workspace');
           setCurrentTab('home');
         }}
@@ -350,6 +439,7 @@ export default function App() {
               invoices={invoices}
               complianceActions={complianceActions}
               transactions={transactions}
+              currentPlanId={subscription.planId}
             />
           </div>
           <div className="flex-1" onClick={() => setMobileDrawerOpen(false)} />
@@ -377,6 +467,7 @@ export default function App() {
           invoices={invoices}
           complianceActions={complianceActions}
           transactions={transactions}
+          currentPlanId={subscription.planId}
         />
       </div>
 
@@ -504,6 +595,21 @@ export default function App() {
             />
           )}
 
+          {/* 10. 💳 WORKSPACE PLAN & BILLING (Phases 8, 9, 10, 11) */}
+          {(currentTab === 'billing' || currentTab === 'settings') && (
+            <SubscriptionBillingView
+              subscription={subscription}
+              onUpdateSubscription={handleUpdateSubscription}
+              billingInvoices={billingInvoices}
+              onAddInvoice={handleAddBillingInvoice}
+              metrics={usageMetrics}
+              profile={profile}
+              invoices={invoices}
+              documents={documents}
+              onNavigateToCA={() => handleNavigate('professionals')}
+            />
+          )}
+
         </main>
       </div>
 
@@ -562,6 +668,11 @@ export default function App() {
         onClose={() => setShowSettingsModal(false)}
         profile={profile}
         onUpdateProfile={(updated) => setProfile(updated)}
+        subscription={subscription}
+        onNavigateToBilling={() => {
+          setShowSettingsModal(false);
+          handleNavigate('billing');
+        }}
       />
 
       <HelpModal

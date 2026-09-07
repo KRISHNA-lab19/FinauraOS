@@ -127,6 +127,29 @@ export const CAMarketplaceView: React.FC<CAMarketplaceViewProps> = ({
         </div>
       </div>
 
+      {/* Professional Services Revenue Separation Notice & CA Pro Banner (Phase 5 & 12) */}
+      <div className="bg-amber-50/80 border border-amber-200/90 rounded-2xl p-4 flex flex-col md:flex-row items-start md:items-center justify-between gap-3 text-xs text-amber-900">
+        <div className="flex items-center gap-2.5">
+          <div className="w-8 h-8 rounded-xl bg-amber-100 text-amber-800 flex items-center justify-center shrink-0">
+            <ShieldCheck className="w-4 h-4" />
+          </div>
+          <div>
+            <span className="font-bold block">Independent Professional Services Layer</span>
+            <span className="text-amber-800/90">
+              Statutory audit sign-offs and legal representations are provided directly by empanelled ICAI Chartered Accountants. These engagements are separate from your Finaura software license.
+            </span>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => onNavigate('billing')}
+          className="px-3 py-1.5 rounded-lg bg-amber-900 text-white hover:bg-amber-950 font-bold shrink-0 transition-colors cursor-pointer"
+        >
+          View Workspace Plan
+        </button>
+      </div>
+
       {/* 19. ACTIVE SERVICE TRACKING (Section 19 from user prompt) */}
       {activeTab === 'track' && activeServices.length > 0 && (
         <div className="space-y-6">
