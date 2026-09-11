@@ -21,10 +21,10 @@ export type BusinessType = 'proprietorship' | 'partnership' | 'llp' | 'pvt_ltd' 
 export type GSTStatus = 'registered' | 'unregistered' | 'composition';
 
 export interface BankDetails {
-  bankName: string;
-  accountHolderName: string;
-  accountNumber: string;
-  ifscCode: string;
+  bankName?: string;
+  accountHolderName?: string;
+  accountNumber?: string;
+  ifscCode?: string;
   branchName?: string;
   accountType?: 'Current' | 'Savings';
   upiId?: string;

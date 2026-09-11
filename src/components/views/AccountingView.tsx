@@ -22,13 +22,15 @@ import { NextBestAction } from '../NextBestAction';
 interface AccountingViewProps {
   transactions: Transaction[];
   onUpdateTransaction: (id: string, updates: Partial<Transaction>) => void;
-  onNavigate: (tab: NavTab) => void;
+  onNavigate?: (tab: NavTab) => void;
+  onOpenAI?: (prompt?: string) => void;
 }
 
 export const AccountingView: React.FC<AccountingViewProps> = ({
   transactions,
   onUpdateTransaction,
   onNavigate,
+  onOpenAI: _onOpenAI,
 }) => {
   // Modes: 'guided_card' (1-by-1) or 'table'
   const [viewMode, setViewMode] = useState<'guided_card' | 'table'>('guided_card');
@@ -319,7 +321,7 @@ export const AccountingView: React.FC<AccountingViewProps> = ({
               </p>
               <div className="pt-2">
                 <button
-                  onClick={() => onNavigate('compliance')}
+                  onClick={() => onNavigate && onNavigate('compliance')}
                   className="bg-slate-900 text-white hover:bg-slate-800 text-xs font-semibold py-3 px-6 rounded-xl inline-flex items-center gap-2 shadow-sm transition-all"
                 >
                   <span>PROCEED TO COMPLIANCE HQ</span>

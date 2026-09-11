@@ -25,6 +25,8 @@ import {
   Invoice,
   ExpenseCategorySummary,
   NavTab,
+  BankDetails,
+  UserAccount,
 } from '../../types';
 import { AccountingView } from './AccountingView';
 import { InvoicingView } from './InvoicingView';
@@ -41,6 +43,9 @@ interface FinanceWorkspaceViewProps {
   onOpenAddTransaction: () => void;
   onOpenCreateInvoice: () => void;
   initialSubTab?: string;
+  onAddInvoice?: (invoice: Invoice) => void;
+  onUpdateBankDetails?: (bankDetails: BankDetails) => void;
+  currentUser?: UserAccount | null;
 }
 
 export const FinanceWorkspaceView: React.FC<FinanceWorkspaceViewProps> = ({
@@ -54,26 +59,29 @@ export const FinanceWorkspaceView: React.FC<FinanceWorkspaceViewProps> = ({
   onOpenAddTransaction,
   onOpenCreateInvoice,
   initialSubTab = 'overview',
+  onAddInvoice,
+  onUpdateBankDetails,
+  currentUser,
 }) => {
   const [subTab, setSubTab] = useState<
     'overview' | 'transactions' | 'invoices' | 'expenses' | 'receivables' | 'payables' | 'cashflow'
   >(initialSubTab as any);
 
   // Financial calculations
-  const totalRevenue = transactions
-    .filter((t) => t.type === 'credit' && t.status === 'approved')
-    .reduce((sum, t) => sum + t.amount, 0) || 720000;
+  const totalRevenue = (transactions || [])
+    .filter((t) => t?.type === 'credit' && t?.status === 'approved')
+    .reduce((sum, t) => sum + (t?.amount || 0), 0) || 720000;
 
-  const totalExpenses = transactions
-    .filter((t) => t.type === 'debit' && t.status === 'approved')
-    .reduce((sum, t) => sum + t.amount, 0) || 284000;
+  const totalExpenses = (transactions || [])
+    .filter((t) => t?.type === 'debit' && t?.status === 'approved')
+    .reduce((sum, t) => sum + (t?.amount || 0), 0) || 284000;
 
   const netCashFlow = totalRevenue - totalExpenses;
   const cashBalance = 1485000;
 
-  const pendingReceivables = invoices
-    .filter((inv) => inv.status !== 'paid')
-    .reduce((sum, inv) => sum + inv.total, 0) || 420000;
+  const pendingReceivables = (invoices || [])
+    .filter((inv) => inv?.status !== 'paid')
+    .reduce((sum, inv) => sum + (inv?.total || 0), 0) || 420000;
 
   const pendingPayables = 107500; // Vendor bills pending
 
@@ -283,6 +291,7 @@ export const FinanceWorkspaceView: React.FC<FinanceWorkspaceViewProps> = ({
         <AccountingView
           transactions={transactions}
           onUpdateTransaction={onUpdateTransaction}
+          onNavigate={onNavigate}
           onOpenAI={onOpenAI}
         />
       )}
@@ -291,14 +300,20 @@ export const FinanceWorkspaceView: React.FC<FinanceWorkspaceViewProps> = ({
         <InvoicingView
           invoices={invoices}
           profile={profile}
+          currentUser={currentUser}
+          onAddInvoice={onAddInvoice}
+          onUpdateBankDetails={onUpdateBankDetails}
+          onNavigate={onNavigate}
           onOpenAI={onOpenAI}
         />
       )}
 
       {subTab === 'expenses' && (
         <ExpensesView
+          expenses={expensesSummary}
           expensesSummary={expensesSummary}
           transactions={transactions}
+          onNavigate={onNavigate}
           onOpenAI={onOpenAI}
         />
       )}

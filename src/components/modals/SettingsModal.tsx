@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
-import { X, Settings, Building2, Shield, Lock, CreditCard, Sparkles, CheckCircle2, User, Key, ArrowRight } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { X, Settings, Building2, Shield, Lock, CreditCard, Sparkles, CheckCircle2, User, Key, ArrowRight, QrCode } from 'lucide-react';
+import QRCode from 'qrcode';
 import { BusinessProfile, UserSubscription } from '../../types';
 import { getPlan } from '../../lib/plans';
 
@@ -24,9 +25,24 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const [businessName, setBusinessName] = useState(profile.businessName);
   const [gstin, setGstin] = useState(profile.gstin || '');
   const [state, setState] = useState(profile.state);
-  const [bankName, setBankName] = useState(profile.bankDetails?.bankName || 'HDFC Bank Ltd');
-  const [accountNumber, setAccountNumber] = useState(profile.bankDetails?.accountNumber || '50200098172401');
-  const [ifscCode, setIfscCode] = useState(profile.bankDetails?.ifscCode || 'HDFC0000184');
+  const [upiId, setUpiId] = useState(profile.bankDetails?.upiId || 'mailbykrishna@okhdfcbank');
+  const [bankName, setBankName] = useState(profile.bankDetails?.bankName || '');
+  const [accountNumber, setAccountNumber] = useState(profile.bankDetails?.accountNumber || '');
+  const [ifscCode, setIfscCode] = useState(profile.bankDetails?.ifscCode || '');
+  const [qrCodeDataUrl, setQrCodeDataUrl] = useState<string>('');
+
+  useEffect(() => {
+    if (activeTab === 'bank' && upiId) {
+      const upiUrl = `upi://pay?pa=${encodeURIComponent(upiId.trim())}&pn=${encodeURIComponent(businessName)}&cu=INR&tn=${encodeURIComponent('Invoice Payment')}`;
+      QRCode.toDataURL(upiUrl, {
+        margin: 1,
+        width: 180,
+        color: { dark: '#0f172a', light: '#ffffff' },
+      })
+        .then((url) => setQrCodeDataUrl(url))
+        .catch(() => {});
+    }
+  }, [activeTab, upiId, businessName]);
 
   if (!isOpen) return null;
 
@@ -37,11 +53,13 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       gstin,
       state,
       bankDetails: {
+        ...profile.bankDetails,
         bankName,
-        accountHolderName: `${businessName} Pvt Ltd`,
+        accountHolderName: profile.bankDetails?.accountHolderName || `${businessName} Pvt Ltd`,
         accountNumber,
         ifscCode,
-        accountType: 'Current',
+        accountType: profile.bankDetails?.accountType || 'Current',
+        upiId: upiId.trim() || 'finaura@upi',
       },
     });
     onClose();
@@ -172,34 +190,103 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           )}
 
           {activeTab === 'bank' && (
-            <div className="space-y-3">
-              <div>
-                <label className="text-xs font-bold text-slate-700 mb-1 block">Bank Name</label>
-                <input
-                  type="text"
-                  value={bankName}
-                  onChange={(e) => setBankName(e.target.value)}
-                  className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
-                />
-              </div>
-              <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-4">
+              {/* Dynamic UPI QR Section */}
+              <div className="p-3.5 bg-emerald-50/60 border border-emerald-200 rounded-xl space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-emerald-950 flex items-center gap-1.5">
+                    <QrCode className="w-4 h-4 text-emerald-700" />
+                    Dynamic UPI QR &amp; VPA (Primary)
+                  </span>
+                  <span className="text-[10px] font-bold bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded border border-emerald-300">
+                    Instant Scan-to-Pay
+                  </span>
+                </div>
+                <p className="text-[11px] text-emerald-900 leading-relaxed">
+                  Enter your UPI ID (VPA) to auto-generate dynamic payment QR codes on client invoices with exact bill amounts. Bank account details are optional.
+                </p>
                 <div>
-                  <label className="text-xs font-bold text-slate-700 mb-1 block">Account Number</label>
+                  <label className="text-xs font-bold text-slate-800 mb-1 block">UPI ID / VPA</label>
                   <input
                     type="text"
-                    value={accountNumber}
-                    onChange={(e) => setAccountNumber(e.target.value)}
-                    className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-mono focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                    value={upiId}
+                    onChange={(e) => setUpiId(e.target.value.toLowerCase().replace(/\s+/g, ''))}
+                    placeholder="e.g. mailbykrishna@okhdfcbank or business@upi"
+                    className="w-full px-3.5 py-2.5 bg-white border border-slate-300 rounded-xl text-xs font-mono font-semibold focus:outline-none focus:border-emerald-500"
                   />
                 </div>
+
+                {/* Handle presets */}
+                <div className="flex flex-wrap gap-1.5 pt-0.5">
+                  {['@okhdfcbank', '@okicici', '@oksbi', '@okaxis', '@paytm', '@ybl', '@upi'].map((handle) => {
+                    const prefix = upiId.split('@')[0] || 'finaura';
+                    return (
+                      <button
+                        key={handle}
+                        type="button"
+                        onClick={() => setUpiId(`${prefix}${handle}`)}
+                        className="px-2 py-0.5 bg-white hover:bg-emerald-50 border border-slate-200 rounded text-[10px] font-mono text-slate-700 transition-colors cursor-pointer"
+                      >
+                        {handle}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {qrCodeDataUrl && (
+                  <div className="flex items-center gap-3 bg-white p-2.5 rounded-lg border border-slate-200">
+                    <img
+                      src={qrCodeDataUrl}
+                      alt="UPI QR Code"
+                      className="w-16 h-16 object-contain rounded border border-slate-100 p-0.5"
+                    />
+                    <div className="text-[11px] text-slate-600">
+                      <strong className="text-slate-900 block font-sans">Live QR Calibrated</strong>
+                      <span className="font-mono text-[10px] text-slate-500">{upiId}</span>
+                      <div className="text-[10px] text-emerald-700 mt-0.5 font-medium">✓ Ready for dynamic amount encoding on PDF invoices</div>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Bank Details (Optional) */}
+              <div className="border-t border-slate-200 pt-3 space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-slate-800">Bank Account Details</span>
+                  <span className="text-[11px] text-slate-400 font-normal">Optional (for NEFT / RTGS transfers)</span>
+                </div>
+
                 <div>
-                  <label className="text-xs font-bold text-slate-700 mb-1 block">IFSC Code</label>
+                  <label className="text-xs font-bold text-slate-700 mb-1 block">Bank Name</label>
                   <input
                     type="text"
-                    value={ifscCode}
-                    onChange={(e) => setIfscCode(e.target.value)}
-                    className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-mono uppercase focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                    value={bankName}
+                    onChange={(e) => setBankName(e.target.value)}
+                    placeholder="Optional (e.g. HDFC Bank Ltd)"
+                    className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:outline-none focus:border-slate-400"
                   />
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="text-xs font-bold text-slate-700 mb-1 block">Account Number</label>
+                    <input
+                      type="text"
+                      value={accountNumber}
+                      onChange={(e) => setAccountNumber(e.target.value.replace(/\s+/g, ''))}
+                      placeholder="Optional (e.g. 50200084920194)"
+                      className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-mono focus:outline-none focus:border-slate-400"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-xs font-bold text-slate-700 mb-1 block">IFSC Code</label>
+                    <input
+                      type="text"
+                      value={ifscCode}
+                      onChange={(e) => setIfscCode(e.target.value.toUpperCase().replace(/\s+/g, ''))}
+                      placeholder="Optional (e.g. HDFC0000184)"
+                      className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-mono uppercase focus:outline-none focus:border-slate-400"
+                    />
+                  </div>
                 </div>
               </div>
             </div>

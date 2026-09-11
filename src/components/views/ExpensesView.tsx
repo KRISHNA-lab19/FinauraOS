@@ -12,26 +12,41 @@ import {
   ChevronRight,
   Info,
 } from 'lucide-react';
-import { ExpenseCategorySummary, NavTab } from '../../types';
+import { ExpenseCategorySummary, NavTab, Transaction } from '../../types';
 import { NextBestAction } from '../NextBestAction';
 import { ExplainWhyCard } from '../ExplainWhyCard';
 import { ContextTooltip } from '../ContextTooltip';
 
 interface ExpensesViewProps {
-  expenses: ExpenseCategorySummary[];
-  onNavigate: (tab: NavTab) => void;
-  onOpenAI: (prompt?: string) => void;
+  expenses?: ExpenseCategorySummary[];
+  expensesSummary?: ExpenseCategorySummary[];
+  transactions?: Transaction[];
+  onNavigate?: (tab: NavTab) => void;
+  onOpenAI?: (prompt?: string) => void;
 }
 
 export const ExpensesView: React.FC<ExpensesViewProps> = ({
-  expenses,
+  expenses: propExpenses,
+  expensesSummary,
+  transactions: _transactions,
   onNavigate,
   onOpenAI,
 }) => {
   const [selectedCategory, setSelectedCategory] = useState<string | null>('Software & Cloud');
   const [showAnomalyDeepDive, setShowAnomalyDeepDive] = useState(false);
 
-  const totalExpense = expenses.reduce((sum, item) => sum + item.amount, 0);
+  const expenses = (propExpenses && propExpenses.length > 0)
+    ? propExpenses
+    : (expensesSummary && expensesSummary.length > 0)
+    ? expensesSummary
+    : [
+        { category: 'Software & Cloud', amount: 57000, percentage: 38, changePercentage: 24, previousMonthAmount: 46000, color: '#3b82f6' },
+        { category: 'Contractors & Freelancers', amount: 45000, percentage: 30, changePercentage: -5, previousMonthAmount: 47500, color: '#10b981' },
+        { category: 'Office & Operations', amount: 28000, percentage: 19, changePercentage: 2, previousMonthAmount: 27400, color: '#f59e0b' },
+        { category: 'Marketing & Ad Spend', amount: 20000, percentage: 13, changePercentage: -12, previousMonthAmount: 22700, color: '#8b5cf6' },
+      ];
+
+  const totalExpense = (expenses || []).reduce((sum, item) => sum + (item?.amount || 0), 0);
 
   return (
     <div className="space-y-6 max-w-5xl mx-auto pb-12">
@@ -220,7 +235,7 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
 
           <div className="pt-3 border-t border-slate-100 flex items-center justify-between">
             <button
-              onClick={() => onNavigate('accounting')}
+              onClick={() => onNavigate && onNavigate('accounting')}
               className="text-xs font-semibold text-slate-900 hover:text-slate-600 flex items-center gap-1 transition-colors"
             >
               <span>View all transactions in this bucket</span>

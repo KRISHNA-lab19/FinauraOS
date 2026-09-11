@@ -191,7 +191,7 @@ export async function generateInvoicePdf(
   const summaryWidth = 72;
   const summaryX = tableX + tableWidth - summaryWidth;
 
-  const subtotal = invoice.subtotal || items.reduce((acc, it) => acc + it.quantity * it.rate, 0);
+  const subtotal = invoice.subtotal || (items || []).reduce((acc, it) => acc + (it?.quantity || 0) * (it?.rate || 0), 0);
   const gstAmount = invoice.gstAmount || (invoice.total - subtotal);
   const total = invoice.total || (subtotal + gstAmount);
   const halfGst = gstAmount / 2;
@@ -233,27 +233,44 @@ export async function generateInvoicePdf(
   doc.setDrawColor(borderColor[0], borderColor[1], borderColor[2]);
   doc.roundedRect(tableX, y, bankBoxWidth, 42, 2, 2, 'FD');
 
+  const upiIdClean = (bank.upiId || 'mailbykrishna@okhdfcbank').trim();
+  const holderName = bank.accountHolderName || businessName;
+  const hasBankAccount = Boolean(bank.accountNumber && bank.accountNumber.trim());
+
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(8.5);
   doc.setTextColor(darkSlate[0], darkSlate[1], darkSlate[2]);
-  doc.text('BANK & PAYMENT DETAILS', tableX + 4, y + 7);
 
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(7.5);
-  doc.setTextColor(mutedGray[0], mutedGray[1], mutedGray[2]);
-  
-  const holderName = bank.accountHolderName || businessName;
-  const branchText = bank.branchName ? ` (${bank.branchName})` : '';
-  const acctType = bank.accountType ? ` [${bank.accountType}]` : '';
+  if (hasBankAccount) {
+    doc.text('BANK & PAYMENT DETAILS', tableX + 4, y + 7);
 
-  doc.text(`A/C Name: ${holderName}`, tableX + 4, y + 13);
-  doc.text(`Bank: ${bank.bankName}${branchText}`, tableX + 4, y + 18.5);
-  doc.text(`Account No: ${bank.accountNumber}${acctType}`, tableX + 4, y + 24);
-  doc.text(`IFSC Code: ${bank.ifscCode}`, tableX + 4, y + 29.5);
-  doc.text(`UPI ID: ${bank.upiId || 'finaura.finance@hdfcbank'}`, tableX + 4, y + 35);
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(7.5);
+    doc.setTextColor(mutedGray[0], mutedGray[1], mutedGray[2]);
 
-  // Generate UPI QR Code image to place beside bank text
-  const upiIdClean = (bank.upiId || 'mailbykrishna@okhdfcbank').trim();
+    const branchText = bank.branchName ? ` (${bank.branchName})` : '';
+    const acctType = bank.accountType ? ` [${bank.accountType}]` : '';
+
+    doc.text(`A/C Name: ${holderName}`, tableX + 4, y + 13);
+    doc.text(`Bank: ${bank.bankName || 'Direct Transfer'}${branchText}`, tableX + 4, y + 18.5);
+    doc.text(`Account No: ${bank.accountNumber}${acctType}`, tableX + 4, y + 24);
+    doc.text(`IFSC Code: ${bank.ifscCode || 'N/A'}`, tableX + 4, y + 29.5);
+    doc.text(`UPI ID / VPA: ${upiIdClean}`, tableX + 4, y + 35);
+  } else {
+    doc.text('DYNAMIC UPI QR PAYMENT', tableX + 4, y + 7);
+
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(7.5);
+    doc.setTextColor(mutedGray[0], mutedGray[1], mutedGray[2]);
+
+    doc.text(`UPI ID / VPA: ${upiIdClean}`, tableX + 4, y + 13);
+    doc.text(`Payee Name: ${holderName}`, tableX + 4, y + 18.5);
+    doc.text(`Amount: Rs. ${total.toLocaleString('en-IN')}`, tableX + 4, y + 24);
+    doc.text(`Invoice Ref: ${invoice.invoiceNumber || 'Payment'}`, tableX + 4, y + 29.5);
+    doc.text(`Accepted Apps: GPay • PhonePe • Paytm • BHIM`, tableX + 4, y + 35);
+  }
+
+  // Generate UPI QR Code image to place beside payment text
   const upiUrl = `upi://pay?pa=${encodeURIComponent(upiIdClean)}&pn=${encodeURIComponent(businessName)}&am=${total}&cu=INR&tn=${encodeURIComponent('Invoice ' + (invoice.invoiceNumber || 'Payment'))}`;
 
   try {

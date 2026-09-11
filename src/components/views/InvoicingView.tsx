@@ -38,22 +38,29 @@ import { MonthlySalesGstReport } from '../MonthlySalesGstReport';
 import { SendInvoiceEmailModal } from '../SendInvoiceEmailModal';
 
 interface InvoicingViewProps {
-  invoices: Invoice[];
+  invoices?: Invoice[];
   profile?: BusinessProfile;
   currentUser?: UserAccount | null;
-  onAddInvoice: (invoice: Invoice) => void;
+  onAddInvoice?: (invoice: Invoice) => void;
   onUpdateBankDetails?: (bankDetails: BankDetails) => void;
-  onNavigate: (tab: NavTab) => void;
+  onNavigate?: (tab: NavTab) => void;
+  onOpenAI?: (prompt?: string) => void;
 }
 
 export const InvoicingView: React.FC<InvoicingViewProps> = ({
-  invoices,
+  invoices = [],
   profile,
   currentUser,
   onAddInvoice,
   onUpdateBankDetails,
   onNavigate,
+  onOpenAI: _onOpenAI,
 }) => {
+  const handleSafeAddInvoice = (inv: Invoice) => {
+    if (typeof onAddInvoice === 'function') {
+      onAddInvoice(inv);
+    }
+  };
   const [isCreating, setIsCreating] = useState(false);
   const [editingInvoiceId, setEditingInvoiceId] = useState<string | null>(null);
   const [mainViewMode, setMainViewMode] = useState<'gst_reports' | 'invoices_list'>('gst_reports');
@@ -127,16 +134,17 @@ export const InvoicingView: React.FC<InvoicingViewProps> = ({
     // If invoice is in draft status, advance it to sent
     const found = invoices.find((i) => i.id === invoiceId);
     if (found && found.status === 'draft') {
-      onAddInvoice({ ...found, status: 'sent' });
+      handleSafeAddInvoice({ ...found, status: 'sent' });
     }
   };
 
   // QR Code Data URLs
   const [activeQrDataUrl, setActiveQrDataUrl] = useState<string>('');
   const [previewQrDataUrl, setPreviewQrDataUrl] = useState<string>('');
+  const [modalQrDataUrl, setModalQrDataUrl] = useState<string>('');
 
   // Invoice Form State
-  const [invoiceNumber, setInvoiceNumber] = useState(`INV-2024-00${invoices.length + 1}`);
+  const [invoiceNumber, setInvoiceNumber] = useState(`INV-2024-00${(invoices?.length || 0) + 1}`);
   const [clientName, setClientName] = useState('');
   const [clientEmail, setClientEmail] = useState('');
   const [clientGstin, setClientGstin] = useState('');
@@ -145,8 +153,8 @@ export const InvoicingView: React.FC<InvoicingViewProps> = ({
   ]);
   const [dueDate, setDueDate] = useState('2026-09-15');
 
-  const subtotal = items.reduce((acc, item) => acc + item.quantity * item.rate, 0);
-  const gstTotal = items.reduce((acc, item) => acc + (item.quantity * item.rate * item.gstRate) / 100, 0);
+  const subtotal = (items || []).reduce((acc, item) => acc + (item?.quantity || 0) * (item?.rate || 0), 0);
+  const gstTotal = (items || []).reduce((acc, item) => acc + ((item?.quantity || 0) * (item?.rate || 0) * (item?.gstRate || 0)) / 100, 0);
   const totalAmount = subtotal + gstTotal;
 
   // Construct current working invoice object
@@ -213,6 +221,28 @@ export const InvoicingView: React.FC<InvoicingViewProps> = ({
     }
   }, [previewInvoice, bankDetails.upiId, supplierBusinessName]);
 
+  // Generate Live Dynamic QR Code inside the Modal based on VPA / UPI ID
+  useEffect(() => {
+    if (showBankModal) {
+      const upiIdClean = (bankForm.upiId || 'finaura@upi').trim();
+      const payeeName = bankForm.accountHolderName?.trim() || supplierBusinessName || 'Finaura Merchant';
+      const sampleAmt = totalAmount > 0 ? totalAmount : 25000;
+      const upiUrl = `upi://pay?pa=${encodeURIComponent(upiIdClean)}&pn=${encodeURIComponent(payeeName)}&am=${sampleAmt}&cu=INR&tn=${encodeURIComponent('Invoice Payment')}`;
+
+      QRCode.toDataURL(upiUrl, {
+        margin: 1,
+        width: 220,
+        errorCorrectionLevel: 'M',
+        color: {
+          dark: '#0f172a',
+          light: '#ffffff',
+        },
+      })
+        .then((url) => setModalQrDataUrl(url))
+        .catch((err) => console.error('Error generating modal dynamic QR:', err));
+    }
+  }, [showBankModal, bankForm.upiId, bankForm.accountHolderName, supplierBusinessName, totalAmount]);
+
   const handleStartNew = () => {
     setEditingInvoiceId(null);
     setInvoiceNumber(`INV-2024-00${invoices.length + 1}`);
@@ -262,7 +292,7 @@ export const InvoicingView: React.FC<InvoicingViewProps> = ({
   };
 
   const handleCompleteInvoice = () => {
-    onAddInvoice(currentWorkingInvoice);
+    handleSafeAddInvoice(currentWorkingInvoice);
     setIsCreating(false);
     setCurrentStep(1);
   };
@@ -276,14 +306,19 @@ export const InvoicingView: React.FC<InvoicingViewProps> = ({
   // Save updated bank details
   const handleSaveBankDetails = (e: React.FormEvent) => {
     e.preventDefault();
-    setBankDetails(bankForm);
+    const updatedDetails: BankDetails = {
+      ...bankForm,
+      upiId: (bankForm.upiId || 'finaura@upi').trim(),
+      accountHolderName: bankForm.accountHolderName?.trim() || supplierBusinessName,
+    };
+    setBankDetails(updatedDetails);
     try {
-      localStorage.setItem('finaura_user_bank_details', JSON.stringify(bankForm));
+      localStorage.setItem('finaura_user_bank_details', JSON.stringify(updatedDetails));
     } catch {
       // ignore
     }
     if (onUpdateBankDetails) {
-      onUpdateBankDetails(bankForm);
+      onUpdateBankDetails(updatedDetails);
     }
     setShowBankModal(false);
     setBankSavedToast(true);
@@ -307,8 +342,10 @@ export const InvoicingView: React.FC<InvoicingViewProps> = ({
             <CheckCircle2 className="w-4 h-4" />
           </div>
           <div>
-            <div className="text-xs font-bold text-white">Bank Details &amp; UPI QR Code Updated</div>
-            <div className="text-[11px] text-slate-300">All PDF attachments and invoice reviews now reflect your new bank info.</div>
+            <div className="text-xs font-bold text-white">Payment Details &amp; Dynamic UPI QR Updated</div>
+            <div className="text-[11px] text-slate-300">
+              Dynamic QR code calibrated for VPA <span className="font-mono text-emerald-400">{bankDetails.upiId}</span>
+            </div>
           </div>
         </div>
       )}
@@ -337,7 +374,7 @@ export const InvoicingView: React.FC<InvoicingViewProps> = ({
             className="bg-white border border-slate-300 hover:border-slate-400 hover:bg-slate-50 text-slate-800 text-xs font-semibold py-2.5 px-3.5 rounded-xl inline-flex items-center gap-2 shadow-xs transition-all cursor-pointer"
             title="Configure Bank & UPI Payout details"
           >
-            <Landmark className="w-4 h-4 text-emerald-600" />
+            <QrCode className="w-4 h-4 text-emerald-600" />
             <span>Bank &amp; UPI Details</span>
             <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
           </button>
@@ -358,26 +395,40 @@ export const InvoicingView: React.FC<InvoicingViewProps> = ({
       <div className="bg-gradient-to-r from-slate-900 via-slate-850 to-slate-900 text-white rounded-2xl p-4 sm:p-5 border border-slate-800 shadow-sm flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
         <div className="flex items-start gap-3.5">
           <div className="w-10 h-10 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center shrink-0 text-emerald-400 mt-0.5">
-            <Landmark className="w-5 h-5" />
+            <QrCode className="w-5 h-5" />
           </div>
           <div>
             <div className="flex items-center gap-2">
               <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">PAYMENT &amp; PAYOUT DESTINATION</span>
               <span className="px-2 py-0.5 rounded-md bg-emerald-950 text-emerald-300 border border-emerald-800/80 text-[10px] font-semibold">
-                Active for Invoicing
+                Dynamic QR Active
               </span>
             </div>
             <div className="text-sm font-bold text-white mt-0.5">
-              {bankDetails.bankName} • A/C: {bankDetails.accountNumber} ({bankDetails.accountType || 'Current'})
+              {bankDetails.accountNumber ? (
+                <span>{bankDetails.bankName || 'Bank Account'} • A/C: {bankDetails.accountNumber} ({bankDetails.accountType || 'Current'})</span>
+              ) : (
+                <span className="text-emerald-300">Instant Dynamic UPI QR Enabled</span>
+              )}
             </div>
             <div className="text-xs text-slate-300 flex flex-wrap items-center gap-x-3 gap-y-1 mt-1">
-              <span>IFSC: <strong className="font-mono text-slate-100">{bankDetails.ifscCode}</strong></span>
-              <span>•</span>
+              {bankDetails.ifscCode && (
+                <>
+                  <span>IFSC: <strong className="font-mono text-slate-100">{bankDetails.ifscCode}</strong></span>
+                  <span>•</span>
+                </>
+              )}
               <span className="flex items-center gap-1">
-                UPI ID: <strong className="font-mono text-slate-100">{bankDetails.upiId || 'finaura@upi'}</strong>
+                UPI ID / VPA: <strong className="font-mono text-emerald-300 font-bold">{bankDetails.upiId || 'finaura@upi'}</strong>
               </span>
               <span>•</span>
               <span>Beneficiary: {bankDetails.accountHolderName || supplierBusinessName}</span>
+              {!bankDetails.accountNumber && (
+                <>
+                  <span>•</span>
+                  <span className="text-[10px] text-slate-400 bg-white/10 px-1.5 py-0.5 rounded">Bank Transfer: Optional</span>
+                </>
+              )}
             </div>
           </div>
         </div>
@@ -389,7 +440,7 @@ export const InvoicingView: React.FC<InvoicingViewProps> = ({
             className="px-3 py-1.5 bg-white/10 hover:bg-white/20 text-white border border-white/20 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
           >
             <Edit3 className="w-3.5 h-3.5" />
-            <span>Update Bank Details</span>
+            <span>Update Payment / VPA</span>
           </button>
         </div>
       </div>
@@ -791,26 +842,38 @@ export const InvoicingView: React.FC<InvoicingViewProps> = ({
                     <p className="text-[11px] text-slate-500 mt-1">MSME rule: Payment term should be ≤ 45 days.</p>
                   </div>
 
-                  {/* Bank Destination Card */}
+                  {/* Bank / UPI Destination Card */}
                   <div className="p-3.5 bg-slate-50 border border-slate-200 rounded-xl flex flex-col justify-between">
                     <div>
                       <div className="flex items-center justify-between mb-1">
                         <span className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
-                          <Landmark className="w-3.5 h-3.5 text-emerald-600" />
-                          Payout Bank Account
+                          <QrCode className="w-3.5 h-3.5 text-emerald-600" />
+                          Payment &amp; Payout Destination
                         </span>
                         <button
                           type="button"
                           onClick={handleOpenBankModal}
-                          className="text-[11px] text-blue-600 hover:underline font-semibold flex items-center gap-0.5"
+                          className="text-[11px] text-blue-600 hover:underline font-semibold flex items-center gap-0.5 cursor-pointer"
                         >
-                          <Edit3 className="w-3 h-3" /> Edit
+                          <Edit3 className="w-3 h-3" /> Edit Payment / VPA
                         </button>
                       </div>
-                      <p className="text-xs text-slate-800 font-semibold">{bankDetails.bankName} ({bankDetails.accountNumber})</p>
-                      <p className="text-[11px] text-slate-500 font-mono">IFSC: {bankDetails.ifscCode} • UPI: {bankDetails.upiId}</p>
+                      {bankDetails.accountNumber ? (
+                        <>
+                          <p className="text-xs text-slate-800 font-semibold">{bankDetails.bankName || 'Bank'} ({bankDetails.accountNumber})</p>
+                          <p className="text-[11px] text-slate-500 font-mono">IFSC: {bankDetails.ifscCode} • UPI: {bankDetails.upiId}</p>
+                        </>
+                      ) : (
+                        <>
+                          <p className="text-xs text-slate-800 font-semibold flex items-center gap-1 text-emerald-800">
+                            <Sparkles className="w-3 h-3 text-emerald-600" />
+                            Dynamic UPI QR Active (VPA: {bankDetails.upiId})
+                          </p>
+                          <p className="text-[11px] text-slate-500">Payee: {bankDetails.accountHolderName || supplierBusinessName} • Bank account is optional</p>
+                        </>
+                      )}
                     </div>
-                    <span className="text-[10px] text-emerald-700 font-semibold mt-1">✓ Embedded into Invoice &amp; UPI QR Code</span>
+                    <span className="text-[10px] text-emerald-700 font-semibold mt-1">✓ Dynamic UPI QR code generated from VPA &amp; total amount</span>
                   </div>
                 </div>
               </div>
@@ -952,61 +1015,84 @@ export const InvoicingView: React.FC<InvoicingViewProps> = ({
                 <div className="pt-3 border-t border-slate-200">
                   <div className="flex items-center justify-between mb-2">
                     <span className="font-bold text-slate-900 uppercase tracking-wider text-[11px] flex items-center gap-1.5">
-                      <Landmark className="w-3.5 h-3.5 text-emerald-600" />
-                      Bank Account &amp; Instant UPI QR Code Attachment
+                      <QrCode className="w-3.5 h-3.5 text-emerald-600" />
+                      Dynamic UPI Payment QR Code &amp; Payout Details
                     </span>
                     <button
                       type="button"
                       onClick={handleOpenBankModal}
-                      className="text-[11px] text-blue-600 hover:underline font-semibold flex items-center gap-1"
+                      className="text-[11px] text-blue-600 hover:underline font-semibold flex items-center gap-1 cursor-pointer"
                     >
-                      <Edit3 className="w-3 h-3" /> Change Bank Details
+                      <Edit3 className="w-3 h-3" /> Edit VPA / Bank Info
                     </button>
                   </div>
 
                   <div className="grid grid-cols-1 md:grid-cols-12 gap-3 bg-white p-4 rounded-xl border border-slate-200">
-                    {/* Left: Bank Text Details */}
-                    <div className="md:col-span-8 space-y-1.5 text-xs">
-                      <div className="font-semibold text-slate-900 text-sm">
-                        {bankDetails.bankName} {bankDetails.branchName ? `(${bankDetails.branchName})` : ''}
-                      </div>
-                      <div className="text-slate-600">
-                        Beneficiary: <strong className="text-slate-900">{bankDetails.accountHolderName || supplierBusinessName}</strong>
-                      </div>
-                      <div className="text-slate-600 font-mono text-[11px]">
-                        Account Number: <strong className="text-slate-900">{bankDetails.accountNumber}</strong> ({bankDetails.accountType || 'Current'})
-                      </div>
-                      <div className="text-slate-600 font-mono text-[11px]">
-                        IFSC Code: <strong className="text-slate-900">{bankDetails.ifscCode}</strong>
-                      </div>
-                      <div className="flex items-center gap-2 pt-1">
-                        <span className="text-slate-600 font-mono text-[11px]">UPI ID: <strong className="text-slate-900">{bankDetails.upiId}</strong></span>
+                    {/* Left: Payment Text Details */}
+                    <div className="md:col-span-8 space-y-2 text-xs">
+                      {bankDetails.accountNumber ? (
+                        <>
+                          <div className="font-semibold text-slate-900 text-sm">
+                            {bankDetails.bankName} {bankDetails.branchName ? `(${bankDetails.branchName})` : ''}
+                          </div>
+                          <div className="text-slate-600">
+                            Beneficiary: <strong className="text-slate-900">{bankDetails.accountHolderName || supplierBusinessName}</strong>
+                          </div>
+                          <div className="text-slate-600 font-mono text-[11px]">
+                            Account Number: <strong className="text-slate-900">{bankDetails.accountNumber}</strong> ({bankDetails.accountType || 'Current'})
+                          </div>
+                          <div className="text-slate-600 font-mono text-[11px]">
+                            IFSC Code: <strong className="text-slate-900">{bankDetails.ifscCode}</strong>
+                          </div>
+                        </>
+                      ) : (
+                        <div className="space-y-1.5">
+                          <div className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-50 text-emerald-800 text-[10px] font-bold border border-emerald-200">
+                            <Sparkles className="w-3 h-3 text-emerald-600" />
+                            DYNAMIC UPI QR PAYMENT ACTIVATED
+                          </div>
+                          <div className="font-bold text-slate-900 text-sm">
+                            Payee: {bankDetails.accountHolderName || supplierBusinessName}
+                          </div>
+                          <p className="text-slate-600 text-xs">
+                            Clients scan the dynamic QR code beside this invoice using any UPI-enabled app (Google Pay, PhonePe, Paytm, BHIM, CRED). The payable amount of <strong className="text-slate-900 font-semibold">₹{totalAmount.toLocaleString('en-IN')}</strong> and reference <strong className="text-slate-900 font-semibold">{invoiceNumber}</strong> are auto-filled.
+                          </p>
+                          <div className="text-[11px] text-slate-500 italic">
+                            (Bank account transfer details are optional and can be added anytime)
+                          </div>
+                        </div>
+                      )}
+                      <div className="flex items-center gap-2 pt-2">
+                        <span className="text-slate-700 font-mono text-xs">
+                          UPI ID / VPA: <strong className="text-slate-900 font-bold bg-slate-100 px-2 py-1 rounded border border-slate-200">{bankDetails.upiId}</strong>
+                        </span>
                         <button
                           type="button"
                           onClick={handleCopyUpi}
-                          className="text-[10px] text-slate-600 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 px-2 py-0.5 rounded flex items-center gap-1 cursor-pointer"
+                          className="text-[10px] text-slate-700 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 px-2.5 py-1 rounded-md flex items-center gap-1 cursor-pointer font-medium border border-slate-300"
                         >
                           {copiedUpi ? <Check className="w-3 h-3 text-emerald-600" /> : <Copy className="w-3 h-3" />}
-                          <span>{copiedUpi ? 'Copied' : 'Copy UPI'}</span>
+                          <span>{copiedUpi ? 'Copied' : 'Copy VPA'}</span>
                         </button>
                       </div>
                     </div>
 
                     {/* Right: Live Dynamic UPI QR Code beside Invoice */}
-                    <div className="md:col-span-4 flex flex-col items-center justify-center p-3 bg-slate-50 rounded-lg border border-slate-200/80 text-center">
+                    <div className="md:col-span-4 flex flex-col items-center justify-center p-3.5 bg-gradient-to-b from-slate-50 to-white rounded-xl border border-slate-200 text-center shadow-2xs">
+                      <div className="text-[10px] uppercase font-bold text-slate-500 tracking-wider mb-1.5">Scan to Pay via UPI</div>
                       {activeQrDataUrl ? (
                         <img
                           src={activeQrDataUrl}
-                          alt="UPI Payment QR Code"
-                          className="w-28 h-28 object-contain rounded-md border border-slate-200 bg-white p-1 shadow-2xs"
+                          alt="Dynamic UPI Payment QR Code"
+                          className="w-32 h-32 object-contain rounded-lg border border-slate-200 bg-white p-1.5 shadow-xs"
                         />
                       ) : (
-                        <div className="w-28 h-28 bg-slate-200 animate-pulse rounded-md flex items-center justify-center text-slate-400">
+                        <div className="w-32 h-32 bg-slate-100 animate-pulse rounded-lg flex items-center justify-center text-slate-400">
                           <QrCode className="w-8 h-8" />
                         </div>
                       )}
-                      <div className="text-[11px] font-bold text-slate-900 mt-1.5">Scan &amp; Pay ₹{totalAmount.toLocaleString('en-IN')}</div>
-                      <div className="text-[10px] text-slate-500">via GPay, PhonePe, Paytm, BHIM</div>
+                      <div className="text-xs font-black text-slate-900 mt-2 font-mono">₹{totalAmount.toLocaleString('en-IN')}</div>
+                      <div className="text-[10px] text-slate-500 mt-0.5">Google Pay • PhonePe • Paytm • BHIM</div>
                     </div>
                   </div>
                 </div>
@@ -1066,7 +1152,7 @@ export const InvoicingView: React.FC<InvoicingViewProps> = ({
                 <button
                   type="button"
                   onClick={() => {
-                    onAddInvoice(currentWorkingInvoice);
+                    handleSafeAddInvoice(currentWorkingInvoice);
                     setEmailModalInvoice(currentWorkingInvoice);
                     setIsCreating(false);
                     setCurrentStep(1);
@@ -1416,11 +1502,24 @@ export const InvoicingView: React.FC<InvoicingViewProps> = ({
                 <div className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-2">BANK &amp; PAYMENT DETAILS</div>
                 <div className="grid grid-cols-1 md:grid-cols-12 gap-3 bg-white p-3.5 rounded-xl border border-slate-200">
                   <div className="md:col-span-8 space-y-1 text-xs">
-                    <p className="font-bold text-slate-900">{bankDetails.bankName} {bankDetails.branchName ? `(${bankDetails.branchName})` : ''}</p>
-                    <p className="text-slate-600">Beneficiary: <strong className="text-slate-900">{bankDetails.accountHolderName || supplierBusinessName}</strong></p>
-                    <p className="text-slate-600 font-mono text-[11px]">A/C No: <strong className="text-slate-900">{bankDetails.accountNumber}</strong> ({bankDetails.accountType || 'Current'})</p>
-                    <p className="text-slate-600 font-mono text-[11px]">IFSC Code: <strong className="text-slate-900">{bankDetails.ifscCode}</strong></p>
-                    <p className="text-slate-600 font-mono text-[11px]">UPI ID: <strong className="text-slate-900">{bankDetails.upiId}</strong></p>
+                    {bankDetails.accountNumber ? (
+                      <>
+                        <p className="font-bold text-slate-900">{bankDetails.bankName} {bankDetails.branchName ? `(${bankDetails.branchName})` : ''}</p>
+                        <p className="text-slate-600">Beneficiary: <strong className="text-slate-900">{bankDetails.accountHolderName || supplierBusinessName}</strong></p>
+                        <p className="text-slate-600 font-mono text-[11px]">A/C No: <strong className="text-slate-900">{bankDetails.accountNumber}</strong> ({bankDetails.accountType || 'Current'})</p>
+                        <p className="text-slate-600 font-mono text-[11px]">IFSC Code: <strong className="text-slate-900">{bankDetails.ifscCode}</strong></p>
+                      </>
+                    ) : (
+                      <>
+                        <p className="font-bold text-slate-900 flex items-center gap-1.5 text-emerald-800">
+                          <Sparkles className="w-3.5 h-3.5 text-emerald-600" />
+                          Dynamic UPI QR Payment Active
+                        </p>
+                        <p className="text-slate-600">Payee: <strong className="text-slate-900">{bankDetails.accountHolderName || supplierBusinessName}</strong></p>
+                        <p className="text-[11px] text-slate-500">Instant scan to pay via GPay, PhonePe, Paytm, BHIM, CRED</p>
+                      </>
+                    )}
+                    <p className="text-slate-600 font-mono text-[11px]">UPI ID / VPA: <strong className="text-slate-900">{bankDetails.upiId}</strong></p>
                   </div>
 
                   <div className="md:col-span-4 flex flex-col items-center justify-center p-2.5 bg-slate-50 rounded-lg border border-slate-200/80 text-center">
@@ -1469,18 +1568,18 @@ export const InvoicingView: React.FC<InvoicingViewProps> = ({
         </div>
       )}
 
-      {/* BANK DETAILS UPDATE MODAL */}
+      {/* BANK & DYNAMIC UPI QR CONFIGURATION MODAL */}
       {showBankModal && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto shadow-2xl border border-slate-200 p-6 space-y-5 animate-in fade-in">
+          <div className="bg-white rounded-2xl max-w-xl w-full max-h-[92vh] overflow-y-auto shadow-2xl border border-slate-200 p-6 space-y-5 animate-in fade-in">
             <div className="flex items-center justify-between border-b border-slate-200 pb-3.5">
               <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
-                  <Landmark className="w-5 h-5" />
+                <div className="w-10 h-10 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-600 flex items-center justify-center">
+                  <QrCode className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="text-base font-bold text-slate-900 font-geist">Bank &amp; UPI Account Updation</h3>
-                  <p className="text-xs text-slate-500">Configure bank credentials embedded in all PDF invoices &amp; QR codes</p>
+                  <h3 className="text-base font-bold text-slate-900 font-geist">Dynamic UPI QR &amp; Payment Setup</h3>
+                  <p className="text-xs text-slate-500">Configure your VPA / UPI ID to generate dynamic scan-to-pay QR codes. Bank details are optional.</p>
                 </div>
               </div>
               <button
@@ -1492,29 +1591,42 @@ export const InvoicingView: React.FC<InvoicingViewProps> = ({
               </button>
             </div>
 
+            {/* Dynamic QR Info Banner */}
+            <div className="p-3.5 bg-emerald-50/70 border border-emerald-200 rounded-xl flex items-start gap-3">
+              <Sparkles className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+              <div className="text-xs text-emerald-950">
+                <strong className="font-semibold block text-emerald-900">Dynamic UPI QR Codes for Instant Collections</strong>
+                Your UPI ID (VPA) is encoded with the exact invoice amount and invoice number. Clients can scan and pay seamlessly via Google Pay, PhonePe, Paytm, BHIM, or CRED. Full bank account details are optional.
+              </div>
+            </div>
+
             <form onSubmit={handleSaveBankDetails} className="space-y-4 text-xs">
               {/* Account Holder Name */}
               <div>
-                <label className="font-bold text-slate-900 block mb-1">Beneficiary / Account Holder Name</label>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="font-bold text-slate-900">Beneficiary / Payee Business Name</label>
+                  <span className="text-[11px] text-slate-400 font-normal">Optional (defaults to business name)</span>
+                </div>
                 <input
                   type="text"
-                  required
-                  value={bankForm.accountHolderName}
+                  value={bankForm.accountHolderName || ''}
                   onChange={(e) => setBankForm({ ...bankForm, accountHolderName: e.target.value })}
-                  placeholder="e.g. Krishna Tech Enterprises"
+                  placeholder={supplierBusinessName || 'e.g. Krishna Tech Enterprises'}
                   className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-semibold focus:outline-none focus:border-slate-500"
                 />
               </div>
 
               {/* Bank Name & Preset helper */}
               <div>
-                <label className="font-bold text-slate-900 block mb-1">Bank Name</label>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="font-bold text-slate-900">Bank Name</label>
+                  <span className="text-[11px] text-slate-400 font-normal">Optional (for NEFT / RTGS)</span>
+                </div>
                 <input
                   type="text"
-                  required
-                  value={bankForm.bankName}
+                  value={bankForm.bankName || ''}
                   onChange={(e) => setBankForm({ ...bankForm, bankName: e.target.value })}
-                  placeholder="e.g. HDFC Bank Ltd, ICICI Bank, State Bank of India"
+                  placeholder="Optional (e.g. HDFC Bank Ltd, ICICI Bank, State Bank of India)"
                   className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs focus:outline-none focus:border-slate-500"
                 />
                 <div className="flex flex-wrap gap-1.5 mt-1.5">
@@ -1523,7 +1635,7 @@ export const InvoicingView: React.FC<InvoicingViewProps> = ({
                       key={b}
                       type="button"
                       onClick={() => setBankForm({ ...bankForm, bankName: b })}
-                      className="px-2 py-0.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded text-[10px] font-medium transition-colors"
+                      className="px-2 py-0.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded text-[10px] font-medium transition-colors cursor-pointer"
                     >
                       {b}
                     </button>
@@ -1534,13 +1646,15 @@ export const InvoicingView: React.FC<InvoicingViewProps> = ({
               {/* Account Number & Account Type */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 <div>
-                  <label className="font-bold text-slate-900 block mb-1">Account Number</label>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="font-bold text-slate-900">Account Number</label>
+                    <span className="text-[10px] text-slate-400 font-normal">Optional</span>
+                  </div>
                   <input
                     type="text"
-                    required
-                    value={bankForm.accountNumber}
+                    value={bankForm.accountNumber || ''}
                     onChange={(e) => setBankForm({ ...bankForm, accountNumber: e.target.value.replace(/\s+/g, '') })}
-                    placeholder="e.g. 50200084920194"
+                    placeholder="Optional (e.g. 50200084920194)"
                     className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-mono font-semibold focus:outline-none focus:border-slate-500"
                   />
                 </div>
@@ -1560,45 +1674,102 @@ export const InvoicingView: React.FC<InvoicingViewProps> = ({
               {/* IFSC & Branch */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 <div>
-                  <label className="font-bold text-slate-900 block mb-1">IFSC Code (11 alphanumeric)</label>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="font-bold text-slate-900">IFSC Code (11 alphanumeric)</label>
+                    <span className="text-[10px] text-slate-400 font-normal">Optional</span>
+                  </div>
                   <input
                     type="text"
-                    required
-                    value={bankForm.ifscCode}
+                    value={bankForm.ifscCode || ''}
                     onChange={(e) => setBankForm({ ...bankForm, ifscCode: e.target.value.toUpperCase().replace(/\s+/g, '') })}
-                    placeholder="e.g. HDFC0000184"
+                    placeholder="Optional (e.g. HDFC0000184)"
                     maxLength={11}
                     className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-mono uppercase font-semibold focus:outline-none focus:border-slate-500"
                   />
                 </div>
                 <div>
-                  <label className="font-bold text-slate-900 block mb-1">Branch / Location</label>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="font-bold text-slate-900">Branch / Location</label>
+                    <span className="text-[10px] text-slate-400 font-normal">Optional</span>
+                  </div>
                   <input
                     type="text"
                     value={bankForm.branchName || ''}
                     onChange={(e) => setBankForm({ ...bankForm, branchName: e.target.value })}
-                    placeholder="e.g. Indiranagar, Bengaluru"
+                    placeholder="Optional (e.g. Indiranagar, Bengaluru)"
                     className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs focus:outline-none focus:border-slate-500"
                   />
                 </div>
               </div>
 
-              {/* UPI ID / VPA */}
-              <div>
-                <label className="font-bold text-slate-900 block mb-1">UPI ID / VPA (For Dynamic QR Code Generation)</label>
+              {/* UPI ID / VPA with Live Dynamic QR Code Preview */}
+              <div className="p-4 bg-slate-50 border border-slate-200 rounded-xl space-y-3">
+                <div className="flex items-center justify-between">
+                  <label className="font-bold text-slate-900 flex items-center gap-1.5 text-xs">
+                    <QrCode className="w-4 h-4 text-emerald-600" />
+                    UPI ID / VPA (Primary For Dynamic QR Code)
+                  </label>
+                  <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-300">
+                    Recommended
+                  </span>
+                </div>
+
                 <div className="relative">
                   <input
                     type="text"
-                    required
                     value={bankForm.upiId || ''}
                     onChange={(e) => setBankForm({ ...bankForm, upiId: e.target.value.toLowerCase().replace(/\s+/g, '') })}
-                    placeholder="e.g. mailbykrishna@okhdfcbank or krishnatech@upi"
-                    className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-mono font-semibold focus:outline-none focus:border-slate-500"
+                    placeholder="e.g. mailbykrishna@okhdfcbank or business@upi"
+                    className="w-full px-3.5 py-2.5 bg-white border border-slate-300 rounded-xl text-xs font-mono font-semibold focus:outline-none focus:border-emerald-500"
                   />
                 </div>
-                <p className="text-[11px] text-slate-500 mt-1">
-                  This UPI handle will be encoded directly into payment QR codes printed on your PDF invoices.
-                </p>
+
+                {/* Quick handle presets */}
+                <div>
+                  <span className="text-[10px] text-slate-500 block mb-1">Quick Handle Presets:</span>
+                  <div className="flex flex-wrap gap-1.5">
+                    {['@okhdfcbank', '@okicici', '@oksbi', '@okaxis', '@paytm', '@ybl', '@upi'].map((handle) => {
+                      const prefix = (bankForm.upiId || '').split('@')[0] || 'finaura';
+                      return (
+                        <button
+                          key={handle}
+                          type="button"
+                          onClick={() => setBankForm({ ...bankForm, upiId: `${prefix}${handle}` })}
+                          className="px-2 py-0.5 bg-white hover:bg-emerald-50 hover:border-emerald-300 border border-slate-200 rounded text-[10px] font-mono text-slate-700 transition-colors cursor-pointer"
+                        >
+                          {handle}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Live Dynamic QR Preview */}
+                <div className="flex items-center gap-4 bg-white p-3 rounded-lg border border-slate-200">
+                  {modalQrDataUrl ? (
+                    <img
+                      src={modalQrDataUrl}
+                      alt="Live Dynamic QR Preview"
+                      className="w-20 h-20 object-contain rounded border border-slate-200 p-1 bg-white shrink-0"
+                    />
+                  ) : (
+                    <div className="w-20 h-20 bg-slate-100 rounded flex items-center justify-center text-slate-400 shrink-0">
+                      <QrCode className="w-6 h-6" />
+                    </div>
+                  )}
+                  <div className="space-y-1 text-xs">
+                    <div className="font-bold text-slate-900 flex items-center gap-1.5">
+                      <Sparkles className="w-3.5 h-3.5 text-emerald-600" />
+                      Live Dynamic QR Code Preview
+                    </div>
+                    <div className="text-[11px] text-slate-600">
+                      VPA: <strong className="font-mono text-slate-900">{bankForm.upiId || 'finaura@upi'}</strong>
+                    </div>
+                    <div className="text-[10px] text-slate-500">
+                      Encodes Payee, Invoice Reference &amp; Amount into NPCI URI standard.
+                    </div>
+                  </div>
+                </div>
               </div>
 
               {/* Action Buttons */}
@@ -1615,7 +1786,7 @@ export const InvoicingView: React.FC<InvoicingViewProps> = ({
                   className="bg-slate-900 hover:bg-black text-white font-bold text-xs py-2.5 px-6 rounded-xl flex items-center gap-1.5 shadow-md transition-all cursor-pointer"
                 >
                   <Save className="w-4 h-4 text-emerald-400" />
-                  <span>Save &amp; Update Bank Details</span>
+                  <span>Save &amp; Update Payment Info</span>
                 </button>
               </div>
             </form>

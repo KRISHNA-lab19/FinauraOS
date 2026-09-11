@@ -1030,7 +1030,7 @@ Total Invoices: ${currentMonthData.invoiceCount} (B2B: ${currentMonthData.b2bCou
                 <p className="text-[11px] text-slate-500">Taxable supplies made to registered persons having valid GSTIN</p>
               </div>
               <span className="text-xs font-bold text-slate-900 font-geist">
-                Taxable: ₹{b2bInvoices.reduce((a, b) => a + b.subtotal, 0).toLocaleString('en-IN')}
+                Taxable: ₹{(b2bInvoices || []).reduce((a, b) => a + (b?.subtotal || 0), 0).toLocaleString('en-IN')}
               </span>
             </div>
 
@@ -1105,7 +1105,7 @@ Total Invoices: ${currentMonthData.invoiceCount} (B2B: ${currentMonthData.b2bCou
                 <p className="text-[11px] text-slate-500">Taxable supplies made to consumers and unregistered entities</p>
               </div>
               <span className="text-xs font-bold text-slate-900 font-geist">
-                Taxable: ₹{b2cInvoices.reduce((a, b) => a + b.subtotal, 0).toLocaleString('en-IN')}
+                Taxable: ₹{(b2cInvoices || []).reduce((a, b) => a + (b?.subtotal || 0), 0).toLocaleString('en-IN')}
               </span>
             </div>
 
@@ -1135,13 +1135,13 @@ Total Invoices: ${currentMonthData.invoiceCount} (B2B: ${currentMonthData.b2bCou
                       <td className="p-2.5 text-center font-mono font-bold">{supplierStateCode}-Karnataka</td>
                       <td className="p-2.5 text-center font-geist">18.00%</td>
                       <td className="p-2.5 text-right font-geist font-bold text-slate-900">
-                        ₹{b2cInvoices.reduce((a, b) => a + b.subtotal, 0).toLocaleString('en-IN')}
+                        ₹{(b2cInvoices || []).reduce((a, b) => a + (b?.subtotal || 0), 0).toLocaleString('en-IN')}
                       </td>
                       <td className="p-2.5 text-right font-geist text-slate-700">
-                        ₹{(b2cInvoices.reduce((a, b) => a + b.gstAmount, 0) / 2).toLocaleString('en-IN')}
+                        ₹{((b2cInvoices || []).reduce((a, b) => a + (b?.gstAmount || 0), 0) / 2).toLocaleString('en-IN')}
                       </td>
                       <td className="p-2.5 text-right font-geist text-slate-700">
-                        ₹{(b2cInvoices.reduce((a, b) => a + b.gstAmount, 0) / 2).toLocaleString('en-IN')}
+                        ₹{((b2cInvoices || []).reduce((a, b) => a + (b?.gstAmount || 0), 0) / 2).toLocaleString('en-IN')}
                       </td>
                       <td className="p-2.5 text-right font-geist">₹0</td>
                     </tr>

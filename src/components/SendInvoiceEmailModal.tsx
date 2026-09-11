@@ -59,7 +59,7 @@ export const SendInvoiceEmailModal: React.FC<SendInvoiceEmailModalProps> = ({
   const supplierContact = businessProfile?.contactName || 'Krishna';
   const supplierEmail = 'mailbykrishna@gmail.com';
 
-  const subtotal = invoice.subtotal || invoice.items?.reduce((sum, item) => sum + item.quantity * item.rate, 0) || invoice.total;
+  const subtotal = invoice.subtotal || invoice.items?.reduce((sum, item) => sum + (item?.quantity || 0) * (item?.rate || 0), 0) || invoice.total;
   const gstAmount = invoice.gstAmount || (invoice.total - subtotal);
   const totalAmount = invoice.total;
 
@@ -106,6 +106,27 @@ export const SendInvoiceEmailModal: React.FC<SendInvoiceEmailModalProps> = ({
       greetingMessage += `\n\nSpecial Note: ${customNote.trim()}`;
     }
 
+    const paymentSection = bankDetails.accountNumber ? `==================================================
+BANK PAYMENT & INSTANT UPI DETAILS
+==================================================
+Beneficiary Name : ${bankDetails.accountHolderName || supplierName}
+Bank Name        : ${bankDetails.bankName || 'Bank'} ${bankDetails.branchName ? `(${bankDetails.branchName})` : ''}
+Account Number   : ${bankDetails.accountNumber} (${bankDetails.accountType || 'Current'})
+IFSC Code        : ${bankDetails.ifscCode || 'N/A'}
+UPI ID / VPA     : ${upiId}
+
+Direct UPI Payment Link:
+${upiPayLink}` : `==================================================
+INSTANT DYNAMIC UPI PAYMENT DETAILS
+==================================================
+Payee Name       : ${bankDetails.accountHolderName || supplierName}
+UPI ID / VPA     : ${upiId}
+Invoice Ref      : ${invoice.invoiceNumber}
+Amount Payable   : Rs. ${totalAmount.toLocaleString('en-IN')}
+
+Direct UPI Payment Link:
+${upiPayLink}`;
+
     return `Dear ${invoice.clientName || 'Valued Client'},
 
 ${greetingMessage}
@@ -130,19 +151,9 @@ Taxable Subtotal : Rs. ${subtotal.toLocaleString('en-IN')}
 Total GST (CGST+SGST/IGST): Rs. ${gstAmount.toLocaleString('en-IN')}
 TOTAL PAYABLE AMOUNT: Rs. ${totalAmount.toLocaleString('en-IN')}
 
-==================================================
-BANK PAYMENT & INSTANT UPI DETAILS
-==================================================
-Beneficiary Name : ${bankDetails.accountHolderName || supplierName}
-Bank Name        : ${bankDetails.bankName} ${bankDetails.branchName ? `(${bankDetails.branchName})` : ''}
-Account Number   : ${bankDetails.accountNumber} (${bankDetails.accountType || 'Current'})
-IFSC Code        : ${bankDetails.ifscCode}
-UPI ID / VPA     : ${upiId}
+${paymentSection}
 
-Direct UPI Payment Link:
-${upiPayLink}
-
-(You can also scan the instant UPI QR code on the attached official GST PDF invoice using Google Pay, PhonePe, Paytm, or BHIM).
+(You can also scan the instant dynamic UPI QR code on the attached official GST PDF invoice using Google Pay, PhonePe, Paytm, CRED, or BHIM).
 
 Kindly acknowledge receipt and confirm once the payment has been initiated.
 
@@ -495,11 +506,16 @@ GSTIN: ${supplierGstin}
               </div>
             </div>
 
-            {/* Bank details verification reminder */}
+            {/* Payment details verification reminder */}
             <div className="flex items-start gap-2.5 p-3 bg-slate-50 rounded-xl border border-slate-200 text-xs text-slate-700">
               <Landmark className="w-4 h-4 text-slate-700 shrink-0 mt-0.5" />
               <div>
-                <span className="font-bold">Embedded Bank &amp; UPI Details:</span> Bank <strong>{bankDetails.bankName}</strong>, A/C: <strong>{bankDetails.accountNumber}</strong>, IFSC: <strong>{bankDetails.ifscCode}</strong>, UPI ID: <strong>{bankDetails.upiId || 'mailbykrishna@okhdfcbank'}</strong>.
+                <span className="font-bold">Embedded Payment Destination: </span>
+                {bankDetails.accountNumber ? (
+                  <span>Bank <strong>{bankDetails.bankName || 'Bank'}</strong>, A/C: <strong>{bankDetails.accountNumber}</strong>, IFSC: <strong>{bankDetails.ifscCode}</strong>, UPI ID: <strong>{bankDetails.upiId || 'finaura@upi'}</strong>.</span>
+                ) : (
+                  <span>Dynamic UPI QR active for VPA <strong>{bankDetails.upiId || 'finaura@upi'}</strong>. (Direct bank transfer is optional).</span>
+                )}
               </div>
             </div>
 

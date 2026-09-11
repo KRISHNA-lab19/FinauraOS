@@ -518,6 +518,9 @@ export default function App() {
               onOpenAI={handleOpenAI}
               onOpenAddTransaction={() => setShowAddTransactionModal(true)}
               onOpenCreateInvoice={() => setShowCreateInvoiceModal(true)}
+              onAddInvoice={handleAddInvoice}
+              onUpdateBankDetails={(newBank) => setProfile((prev) => ({ ...prev, bankDetails: newBank }))}
+              currentUser={currentUser}
               initialSubTab={
                 currentSubTab ||
                 (currentTab === 'accounting' ? 'transactions' :
