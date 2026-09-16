@@ -448,16 +448,16 @@ export const PublicLandingView: React.FC<PublicLandingProps> = ({
             {/* Intro Tag */}
             <div
               id="hero-aria-intro"
-              className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-slate-900/10 backdrop-blur-md border border-slate-900/15 text-[11px] sm:text-xs font-semibold text-slate-900 tracking-wide uppercase mb-3.5"
+              className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-slate-900/10 backdrop-blur-md border border-slate-900/15 text-xs font-semibold text-slate-900 tracking-wide mb-3.5"
             >
-              <span className="w-2 h-2 rounded-full bg-blue-600 animate-pulse" />
+              <span className="w-2 h-2 rounded-full bg-blue-600 animate-pulse" aria-hidden="true" />
               <span>A.R.I.A™ • Autonomous Tax &amp; Finance</span>
             </div>
 
             {/* Typewriter Hero Statement */}
             <p
               id="hero-typewriter-text"
-              className="text-slate-950 font-semibold text-lg sm:text-2xl md:text-2.5xl leading-snug tracking-tight mb-5 max-w-sm sm:max-w-md lg:max-w-lg min-h-[50px] sm:min-h-[58px]"
+              className="text-slate-950 font-semibold text-lg sm:text-2xl leading-snug tracking-tight mb-5 max-w-sm sm:max-w-md lg:max-w-lg min-h-[50px] sm:min-h-[58px]"
             >
               {displayed}
               {!done && (
@@ -468,10 +468,9 @@ export const PublicLandingView: React.FC<PublicLandingProps> = ({
               )}
             </p>
 
-            {/* Action Pills Container */}
+            {/* Hero Direct CTAs */}
             <div
-              id="hero-action-pills"
-              className="flex flex-wrap gap-1.5 sm:gap-2 pt-1 max-w-md sm:max-w-lg"
+              className="flex flex-wrap items-center gap-3 pt-1 max-w-md sm:max-w-lg"
               style={{
                 opacity: pillsVisible ? 1 : 0,
                 transform: pillsVisible ? 'translateY(0)' : 'translateY(8px)',
@@ -480,54 +479,22 @@ export const PublicLandingView: React.FC<PublicLandingProps> = ({
             >
               <button
                 type="button"
-                onClick={() => scrollToSection('personas')}
-                className="inline-flex items-center justify-center bg-white/90 backdrop-blur-md text-slate-900 border border-slate-300 rounded-full text-xs sm:text-sm font-medium px-4 py-2 hover:bg-slate-900 hover:text-white hover:border-slate-900 transition-all duration-200 cursor-pointer shadow-xs"
+                onClick={() => scrollToSection('overview')}
+                className="inline-flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-700 text-white rounded-full text-xs sm:text-sm font-semibold px-5 py-2.5 transition-all duration-200 cursor-pointer shadow-sm hover:shadow-md active:scale-95"
               >
-                Sec 44ADA (50% Flat Tax)
+                <span>Explore Platform</span>
+                <ArrowRight className="w-4 h-4" />
               </button>
 
               <button
                 type="button"
-                onClick={() => scrollToSection('savings-estimator')}
-                className="inline-flex items-center justify-center bg-white/90 backdrop-blur-md text-slate-900 border border-slate-300 rounded-full text-xs sm:text-sm font-medium px-4 py-2 hover:bg-slate-900 hover:text-white hover:border-slate-900 transition-all duration-200 cursor-pointer shadow-xs"
+                onClick={() => {
+                  if (onEnterApp) onEnterApp('freelancer', 'Aarav Studio');
+                }}
+                className="inline-flex items-center justify-center gap-2 bg-white/95 backdrop-blur-md text-slate-900 border border-slate-300 rounded-full text-xs sm:text-sm font-semibold px-4 py-2.5 hover:bg-slate-900 hover:text-white hover:border-slate-900 transition-all duration-200 cursor-pointer shadow-sm hover:shadow-md active:scale-95"
               >
-                Calculate Tax Savings
-              </button>
-
-              <button
-                type="button"
-                onClick={() => scrollToSection('architecture')}
-                className="inline-flex items-center justify-center bg-white/90 backdrop-blur-md text-slate-900 border border-slate-300 rounded-full text-xs sm:text-sm font-medium px-4 py-2 hover:bg-slate-900 hover:text-white hover:border-slate-900 transition-all duration-200 cursor-pointer shadow-xs"
-              >
-                GST 2B vs 3B Reconciliation
-              </button>
-
-              <button
-                type="button"
-                onClick={() => scrollToSection('ca-network')}
-                className="inline-flex items-center justify-center bg-white/90 backdrop-blur-md text-slate-900 border border-slate-300 rounded-full text-xs sm:text-sm font-medium px-4 py-2 hover:bg-slate-900 hover:text-white hover:border-slate-900 transition-all duration-200 cursor-pointer shadow-xs"
-              >
-                Connect Verified CA
-              </button>
-
-              <button
-                type="button"
-                onClick={handleCopyEmail}
-                title="Click to copy email"
-                className="inline-flex items-center justify-center bg-slate-900 text-white border border-slate-900 rounded-full text-xs sm:text-sm font-medium px-4 py-2 gap-2 hover:bg-slate-800 transition-all duration-200 cursor-pointer shadow-xs"
-              >
-                <span>
-                  {copied ? 'Copied!' : (
-                    <>
-                      Direct: <span className="underline underline-offset-2">hello@finaura.co</span>
-                    </>
-                  )}
-                </span>
-                {copied ? (
-                  <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                ) : (
-                  <Copy className="w-3.5 h-3.5 text-slate-300 shrink-0" />
-                )}
+                <Laptop className="w-4 h-4 text-slate-600" />
+                <span>Live Interactive Demo</span>
               </button>
             </div>
           </div>
@@ -562,12 +529,12 @@ export const PublicLandingView: React.FC<PublicLandingProps> = ({
           </div>
 
           {/* Main Headline */}
-          <h2 className="text-3xl sm:text-5xl md:text-6xl font-bold tracking-tight text-slate-900 max-w-4xl leading-[1.14] mb-6">
+          <h1 className="text-3xl sm:text-5xl md:text-6xl font-bold tracking-tight text-slate-900 max-w-4xl leading-[1.14] mb-6">
             Business finance and compliance,{' '}
             <span className="text-slate-500 font-semibold block sm:inline">
               without the accounting chaos.
             </span>
-          </h2>
+          </h1>
 
           {/* Subheadline */}
           <p className="text-base sm:text-lg md:text-xl text-slate-600 max-w-3xl leading-relaxed mb-10">
@@ -577,7 +544,7 @@ export const PublicLandingView: React.FC<PublicLandingProps> = ({
           </p>
 
           {/* Hero Action Buttons */}
-          <div className="flex flex-col sm:flex-row items-center gap-3.5 w-full sm:w-auto justify-center mb-14">
+          <div className="flex flex-col sm:flex-row items-center gap-3.5 w-full sm:w-auto justify-center mb-10">
             <button
               type="button"
               id="overview-get-started-btn"
@@ -600,6 +567,69 @@ export const PublicLandingView: React.FC<PublicLandingProps> = ({
               <Laptop className="w-4 h-4 text-slate-600" />
               <span>Explore Live Workspace Demo</span>
             </button>
+          </div>
+
+          {/* Action Pills Container - Tool Specific Actions Placed below main headline and value prop */}
+          <div className="w-full max-w-3xl mx-auto mb-12">
+            <span className="text-xs font-bold uppercase tracking-wider text-slate-500 block mb-3">
+              Explore specialized tools:
+            </span>
+            <div
+              id="hero-action-pills"
+              className="flex flex-wrap gap-2 justify-center"
+            >
+              <button
+                type="button"
+                onClick={() => scrollToSection('personas')}
+                className="inline-flex items-center justify-center bg-white text-slate-900 border border-slate-300 rounded-full text-xs sm:text-sm font-semibold px-4 py-2 hover:bg-slate-900 hover:text-white hover:border-slate-900 transition-all duration-200 cursor-pointer shadow-sm hover:shadow-md active:scale-95"
+              >
+                Sec 44ADA (50% Flat Tax)
+              </button>
+
+              <button
+                type="button"
+                onClick={() => scrollToSection('savings-estimator')}
+                className="inline-flex items-center justify-center bg-white text-slate-900 border border-slate-300 rounded-full text-xs sm:text-sm font-semibold px-4 py-2 hover:bg-slate-900 hover:text-white hover:border-slate-900 transition-all duration-200 cursor-pointer shadow-sm hover:shadow-md active:scale-95"
+              >
+                Calculate Tax Savings
+              </button>
+
+              <button
+                type="button"
+                onClick={() => scrollToSection('architecture')}
+                className="inline-flex items-center justify-center bg-white text-slate-900 border border-slate-300 rounded-full text-xs sm:text-sm font-semibold px-4 py-2 hover:bg-slate-900 hover:text-white hover:border-slate-900 transition-all duration-200 cursor-pointer shadow-sm hover:shadow-md active:scale-95"
+              >
+                GST 2B vs 3B Reconciliation
+              </button>
+
+              <button
+                type="button"
+                onClick={() => scrollToSection('ca-network')}
+                className="inline-flex items-center justify-center bg-white text-slate-900 border border-slate-300 rounded-full text-xs sm:text-sm font-semibold px-4 py-2 hover:bg-slate-900 hover:text-white hover:border-slate-900 transition-all duration-200 cursor-pointer shadow-sm hover:shadow-md active:scale-95"
+              >
+                Connect Verified CA
+              </button>
+
+              <button
+                type="button"
+                onClick={handleCopyEmail}
+                title="Click to copy email"
+                className="inline-flex items-center justify-center bg-slate-900 text-white border border-slate-900 rounded-full text-xs sm:text-sm font-semibold px-4 py-2 gap-2 hover:bg-slate-800 transition-all duration-200 cursor-pointer shadow-sm hover:shadow-md active:scale-95"
+              >
+                <span>
+                  {copied ? 'Copied!' : (
+                    <>
+                      Direct: <span className="underline underline-offset-2">hello@finaura.co</span>
+                    </>
+                  )}
+                </span>
+                {copied ? (
+                  <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                ) : (
+                  <Copy className="w-3.5 h-3.5 text-slate-300 shrink-0" />
+                )}
+              </button>
+            </div>
           </div>
 
           {/* Trust Highlights */}
@@ -697,8 +727,8 @@ export const PublicLandingView: React.FC<PublicLandingProps> = ({
                 </div>
 
                 <div className="space-y-3">
-                  <h4 className="text-xs font-bold text-slate-900 uppercase tracking-wider">
-                    How Finaura Automates It:
+                  <h4 className="text-xs sm:text-sm font-bold text-slate-900">
+                    How Finaura automates it:
                   </h4>
                   <ul className="space-y-2.5">
                     {currentPersonaData.keyFeatures.map((feat, idx) => (
@@ -757,9 +787,12 @@ export const PublicLandingView: React.FC<PublicLandingProps> = ({
                   </div>
 
                   <div className="space-y-3 pt-4 border-t border-slate-700/80 text-xs text-slate-300">
-                    <div className="flex justify-between items-center">
-                      <span className="text-slate-400">Demo Entity:</span>
-                      <span className="font-semibold text-white truncate max-w-[180px]">
+                    <div className="flex justify-between items-center gap-2">
+                      <span className="text-slate-400 shrink-0">Demo Entity:</span>
+                      <span
+                        className="font-semibold text-white text-right"
+                        title={currentPersonaData.demoBusinessName}
+                      >
                         {currentPersonaData.demoBusinessName}
                       </span>
                     </div>
@@ -912,19 +945,29 @@ export const PublicLandingView: React.FC<PublicLandingProps> = ({
             <div className="space-y-6 bg-white p-6 rounded-2xl border border-blue-100 shadow-sm">
               <div>
                 <div className="flex justify-between items-center mb-2">
-                  <label className="text-xs font-bold text-slate-700">Annual Gross Turnover:</label>
+                  <label htmlFor="turnover-slider" className="text-xs font-bold text-slate-700">
+                    Annual Gross Turnover:
+                  </label>
                   <span className="text-sm font-bold text-blue-600">₹{annualTurnoverLakhs} Lakhs</span>
                 </div>
-                <input
-                  type="range"
-                  min="6"
-                  max="120"
-                  step="2"
-                  value={annualTurnoverLakhs}
-                  onChange={(e) => setAnnualTurnoverLakhs(Number(e.target.value))}
-                  className="w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-blue-600"
-                />
-                <div className="flex justify-between text-[10px] text-slate-500 mt-1">
+                <div className="py-2.5">
+                  <input
+                    id="turnover-slider"
+                    type="range"
+                    min="6"
+                    max="120"
+                    step="2"
+                    value={annualTurnoverLakhs}
+                    onChange={(e) => setAnnualTurnoverLakhs(Number(e.target.value))}
+                    aria-label="Annual Gross Turnover in Lakhs"
+                    aria-valuemin={6}
+                    aria-valuemax={120}
+                    aria-valuenow={annualTurnoverLakhs}
+                    aria-valuetext={`₹${annualTurnoverLakhs} Lakhs`}
+                    className="w-full h-3 sm:h-3.5 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-blue-600 touch-none"
+                  />
+                </div>
+                <div className="flex justify-between text-xs text-slate-500 mt-1">
                   <span>₹6L (Freelancer)</span>
                   <span>₹50L (44ADA Cap)</span>
                   <span>₹1.2Cr+ (MSME)</span>
@@ -1048,7 +1091,7 @@ export const PublicLandingView: React.FC<PublicLandingProps> = ({
                       <p className="text-xs text-slate-500">{ca.firm}</p>
                     </div>
                   </div>
-                  <span className="inline-block text-[11px] font-semibold bg-emerald-50 text-emerald-700 px-2.5 py-0.5 rounded-full mb-3">
+                  <span className="inline-block text-xs font-semibold bg-emerald-50 text-emerald-700 px-2.5 py-0.5 rounded-full mb-3">
                     {ca.experience}
                   </span>
                   <p className="text-xs text-slate-600 mb-4">{ca.speciality}</p>
@@ -1060,9 +1103,10 @@ export const PublicLandingView: React.FC<PublicLandingProps> = ({
                     onClick={() => {
                       if (onEnterApp) onEnterApp();
                     }}
-                    className="text-xs font-bold text-blue-600 hover:text-blue-700"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 text-xs font-semibold rounded-lg transition-colors cursor-pointer"
                   >
-                    Consult Now &rarr;
+                    <span>Consult Now</span>
+                    <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
                   </button>
                 </div>
               </div>

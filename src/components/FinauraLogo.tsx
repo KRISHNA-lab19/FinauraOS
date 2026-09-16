@@ -167,7 +167,7 @@ export const FinauraLogo: React.FC<FinauraLogoProps> = ({
             </span>
           </div>
           {subtitle && (
-            <span className="text-[10px] font-medium text-slate-500 tracking-wider uppercase mt-0.5">
+            <span className="text-xs font-medium text-slate-500 tracking-wide uppercase mt-0.5">
               {subtitle}
             </span>
           )}

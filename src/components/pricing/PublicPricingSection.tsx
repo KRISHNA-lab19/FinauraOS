@@ -84,7 +84,7 @@ export const PublicPricingSection: React.FC<PublicPricingSectionProps> = ({
             }`}
           >
             <span>Yearly billing</span>
-            <span className="text-[10px] uppercase tracking-wider font-extrabold px-2 py-0.5 rounded-full bg-emerald-500 text-slate-950">
+            <span className="text-xs uppercase tracking-wider font-extrabold px-2 py-0.5 rounded-full bg-emerald-500 text-slate-950">
               Save 20%
             </span>
           </button>
@@ -117,7 +117,7 @@ export const PublicPricingSection: React.FC<PublicPricingSectionProps> = ({
             >
               {/* Popular / Recommended Badge */}
               {isPopular && (
-                <div className="absolute -top-3.5 left-1/2 -translate-x-1/2 px-3.5 py-1 rounded-full bg-emerald-500 text-slate-950 text-[11px] font-black uppercase tracking-wider shadow-sm flex items-center gap-1">
+                <div className="absolute -top-3.5 left-1/2 -translate-x-1/2 px-3.5 py-1 rounded-full bg-emerald-500 text-slate-950 text-xs font-black uppercase tracking-wider shadow-sm flex items-center gap-1">
                   <Sparkles className="w-3 h-3" />
                   <span>MOST POPULAR</span>
                 </div>
@@ -164,7 +164,7 @@ export const PublicPricingSection: React.FC<PublicPricingSectionProps> = ({
                   </div>
                   {billingCycle === 'yearly' && plan.priceYearly > 0 ? (
                     <div
-                      className={`text-[11px] mt-1.5 font-medium ${
+                      className={`text-xs mt-1.5 font-medium ${
                         isPopular ? 'text-emerald-400' : 'text-emerald-700'
                       }`}
                     >
@@ -172,7 +172,7 @@ export const PublicPricingSection: React.FC<PublicPricingSectionProps> = ({
                     </div>
                   ) : (
                     <div
-                      className={`text-[11px] mt-1.5 ${
+                      className={`text-xs mt-1.5 ${
                         isPopular ? 'text-slate-400' : 'text-slate-500'
                       }`}
                     >
@@ -199,17 +199,17 @@ export const PublicPricingSection: React.FC<PublicPricingSectionProps> = ({
                   <ArrowRight className="w-4 h-4" />
                 </button>
 
-                {/* Features Checklist */}
+                {/* Features Checklist - Focused on top 5 key differentiators */}
                 <div className="mt-8 space-y-3">
                   <span
-                    className={`text-[11px] font-bold uppercase tracking-wider block ${
+                    className={`text-xs font-bold uppercase tracking-wider block ${
                       isPopular ? 'text-slate-400' : 'text-slate-500'
                     }`}
                   >
                     Included Capabilities:
                   </span>
                   <ul className="space-y-2.5 text-xs">
-                    {plan.features.slice(0, 7).map((feat, idx) => (
+                    {plan.features.slice(0, 5).map((feat, idx) => (
                       <li key={idx} className="flex items-start gap-2.5">
                         <CheckCircle2
                           className={`w-4 h-4 shrink-0 mt-0.5 ${
@@ -231,7 +231,7 @@ export const PublicPricingSection: React.FC<PublicPricingSectionProps> = ({
 
               {/* Target Audience Footer */}
               <div
-                className={`mt-6 pt-4 border-t text-[11px] ${
+                className={`mt-6 pt-4 border-t text-xs ${
                   isPopular
                     ? 'border-slate-800 text-slate-400'
                     : 'border-slate-100 text-slate-500'
@@ -242,6 +242,18 @@ export const PublicPricingSection: React.FC<PublicPricingSectionProps> = ({
             </div>
           );
         })}
+      </div>
+
+      {/* Quick Link to Detailed Comparison Matrix */}
+      <div className="mt-6 text-center">
+        <button
+          type="button"
+          onClick={() => setShowComparison(true)}
+          className="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-600 hover:text-blue-700 underline underline-offset-4 cursor-pointer"
+        >
+          <span>Need full specifications? Compare all 28+ features side-by-side</span>
+          <ChevronDown className="w-3.5 h-3.5" />
+        </button>
       </div>
 
       {/* 3. DISTINCT CA PRO SECTION (Phase 3 & 4 mandate: NOT just another business card) */}
@@ -287,7 +299,7 @@ export const PublicPricingSection: React.FC<PublicPricingSectionProps> = ({
               ))}
             </div>
 
-            <div className="pt-3 text-[11px] text-indigo-300 font-medium flex items-center gap-2">
+            <div className="pt-3 text-xs text-indigo-300 font-medium flex items-center gap-2">
               <span className="w-2 h-2 rounded-full bg-indigo-400 animate-pulse" />
               <span>Scales as your firm grows: 25 clients tier included • 100+ clients custom firm pricing available.</span>
             </div>
@@ -298,7 +310,7 @@ export const PublicPricingSection: React.FC<PublicPricingSectionProps> = ({
             <div>
               <div className="flex items-center justify-between text-xs font-semibold text-indigo-300 mb-2">
                 <span>PRACTICE MANAGEMENT TIER</span>
-                <span className="bg-indigo-500/30 text-indigo-200 px-2 py-0.5 rounded text-[10px] font-bold">
+                <span className="bg-indigo-500/30 text-indigo-200 px-2 py-0.5 rounded text-xs font-bold">
                   ICAI COMPATIBLE
                 </span>
               </div>
@@ -352,7 +364,7 @@ export const PublicPricingSection: React.FC<PublicPricingSectionProps> = ({
                 <ArrowRight className="w-4 h-4" />
               </button>
               <div className="text-center">
-                <span className="text-[10px] text-slate-400">
+                <span className="text-xs text-slate-400">
                   Are you an accounting firm with 100+ clients? <a href="#ca-network" className="text-indigo-400 hover:underline">Contact firm desk</a>
                 </span>
               </div>
@@ -423,7 +435,7 @@ export const PublicPricingSection: React.FC<PublicPricingSectionProps> = ({
                       <tr className="bg-slate-50">
                         <td
                           colSpan={5}
-                          className="py-3 px-3 font-extrabold text-[11px] text-slate-900 uppercase tracking-wider"
+                          className="py-3 px-3 font-extrabold text-xs text-slate-900 uppercase tracking-wider"
                         >
                           {cat.category}
                         </td>
@@ -476,17 +488,24 @@ export const PublicPricingSection: React.FC<PublicPricingSectionProps> = ({
                 <button
                   type="button"
                   onClick={() => setExpandedFaq(isExpanded ? null : idx)}
-                  className="w-full px-5 py-4 text-left font-bold text-xs sm:text-sm text-slate-900 flex items-center justify-between gap-4 cursor-pointer hover:bg-slate-50"
+                  aria-expanded={isExpanded}
+                  aria-controls={`faq-answer-${idx}`}
+                  className="w-full px-5 py-4 text-left font-bold text-xs sm:text-sm text-slate-900 flex items-center justify-between gap-4 cursor-pointer hover:bg-slate-50 transition-colors"
                 >
-                  <span>{faq.question}</span>
-                  {isExpanded ? (
-                    <ChevronUp className="w-4 h-4 text-slate-400 shrink-0" />
-                  ) : (
-                    <ChevronDown className="w-4 h-4 text-slate-400 shrink-0" />
-                  )}
+                  <span className="flex-1 pr-2">{faq.question}</span>
+                  <span className="w-7 h-7 rounded-full bg-slate-100 flex items-center justify-center shrink-0 text-slate-600 transition-colors">
+                    {isExpanded ? (
+                      <ChevronUp className="w-4 h-4" />
+                    ) : (
+                      <ChevronDown className="w-4 h-4" />
+                    )}
+                  </span>
                 </button>
                 {isExpanded && (
-                  <div className="px-5 pb-4 text-xs sm:text-sm text-slate-600 leading-relaxed border-t border-slate-100 pt-3 bg-slate-50/40">
+                  <div
+                    id={`faq-answer-${idx}`}
+                    className="px-5 pb-4 text-xs sm:text-sm text-slate-600 leading-relaxed border-t border-slate-100 pt-3 bg-slate-50/40"
+                  >
                     {faq.answer}
                   </div>
                 )}
