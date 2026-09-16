@@ -111,7 +111,7 @@ export const PublicPricingSection: React.FC<PublicPricingSectionProps> = ({
               key={planKey}
               className={`relative rounded-3xl p-6 sm:p-7 flex flex-col justify-between transition-all duration-200 ${
                 isPopular
-                  ? 'bg-gradient-to-b from-slate-900 to-slate-950 text-white border-2 border-emerald-500 shadow-xl lg:-translate-y-2'
+                  ? 'bg-slate-900 bg-gradient-to-b from-slate-900 to-slate-950 text-white border-2 border-emerald-500 shadow-xl lg:-translate-y-2'
                   : 'bg-white text-slate-900 border border-slate-200 shadow-sm hover:border-slate-300 hover:shadow-md'
               }`}
             >
@@ -136,7 +136,7 @@ export const PublicPricingSection: React.FC<PublicPricingSectionProps> = ({
                     </h3>
                     <p
                       className={`text-xs mt-1 min-h-[32px] ${
-                        isPopular ? 'text-slate-300' : 'text-slate-500'
+                        isPopular ? 'text-slate-300' : 'text-slate-600'
                       }`}
                     >
                       {plan.tagline}
@@ -156,7 +156,7 @@ export const PublicPricingSection: React.FC<PublicPricingSectionProps> = ({
                     </span>
                     <span
                       className={`text-xs font-semibold ${
-                        isPopular ? 'text-slate-400' : 'text-slate-500'
+                        isPopular ? 'text-slate-300' : 'text-slate-600'
                       }`}
                     >
                       /month
@@ -173,7 +173,7 @@ export const PublicPricingSection: React.FC<PublicPricingSectionProps> = ({
                   ) : (
                     <div
                       className={`text-xs mt-1.5 ${
-                        isPopular ? 'text-slate-400' : 'text-slate-500'
+                        isPopular ? 'text-slate-300' : 'text-slate-600'
                       }`}
                     >
                       {plan.priceMonthly === 0
@@ -203,7 +203,7 @@ export const PublicPricingSection: React.FC<PublicPricingSectionProps> = ({
                 <div className="mt-8 space-y-3">
                   <span
                     className={`text-xs font-bold uppercase tracking-wider block ${
-                      isPopular ? 'text-slate-400' : 'text-slate-500'
+                      isPopular ? 'text-slate-300' : 'text-slate-600'
                     }`}
                   >
                     Included Capabilities:
@@ -218,7 +218,7 @@ export const PublicPricingSection: React.FC<PublicPricingSectionProps> = ({
                         />
                         <span
                           className={`leading-relaxed ${
-                            isPopular ? 'text-slate-200' : 'text-slate-700'
+                            isPopular ? 'text-slate-100' : 'text-slate-700'
                           }`}
                         >
                           {feat}
@@ -233,8 +233,8 @@ export const PublicPricingSection: React.FC<PublicPricingSectionProps> = ({
               <div
                 className={`mt-6 pt-4 border-t text-xs ${
                   isPopular
-                    ? 'border-slate-800 text-slate-400'
-                    : 'border-slate-100 text-slate-500'
+                    ? 'border-slate-800 text-slate-300'
+                    : 'border-slate-100 text-slate-600'
                 }`}
               >
                 Best for: {plan.targetAudience}
@@ -257,7 +257,7 @@ export const PublicPricingSection: React.FC<PublicPricingSectionProps> = ({
       </div>
 
       {/* 3. DISTINCT CA PRO SECTION (Phase 3 & 4 mandate: NOT just another business card) */}
-      <div className="mt-16 bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-950 text-white rounded-3xl p-8 sm:p-12 border border-indigo-800/60 shadow-2xl relative overflow-hidden">
+      <div className="mt-16 bg-slate-950 bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-950 text-white rounded-3xl p-8 sm:p-12 border border-indigo-800/60 shadow-2xl relative overflow-hidden">
         {/* Subtle background glow */}
         <div className="absolute top-0 right-0 w-96 h-96 bg-indigo-500/10 rounded-full blur-3xl pointer-events-none" />
 
@@ -323,7 +323,7 @@ export const PublicPricingSection: React.FC<PublicPricingSectionProps> = ({
                     : caPlan.priceMonthly
                   ).toLocaleString('en-IN')}
                 </span>
-                <span className="text-xs text-slate-400 font-medium">/month</span>
+                <span className="text-xs text-slate-300 font-medium">/month</span>
               </div>
 
               <p className="text-xs text-slate-300">
@@ -335,15 +335,15 @@ export const PublicPricingSection: React.FC<PublicPricingSectionProps> = ({
 
             <div className="space-y-3 pt-4 border-t border-slate-800 text-xs text-slate-300">
               <div className="flex justify-between items-center">
-                <span className="text-slate-400">Client Workspaces:</span>
+                <span className="text-slate-300">Client Workspaces:</span>
                 <span className="font-bold text-white">Up to 25 active clients</span>
               </div>
               <div className="flex justify-between items-center">
-                <span className="text-slate-400">Team Auditor Seats:</span>
+                <span className="text-slate-300">Team Auditor Seats:</span>
                 <span className="font-bold text-white">10 Staff Members</span>
               </div>
               <div className="flex justify-between items-center">
-                <span className="text-slate-400">Vault Storage:</span>
+                <span className="text-slate-300">Vault Storage:</span>
                 <span className="font-bold text-white">150 GB Practitioner Vault</span>
               </div>
             </div>
@@ -364,8 +364,8 @@ export const PublicPricingSection: React.FC<PublicPricingSectionProps> = ({
                 <ArrowRight className="w-4 h-4" />
               </button>
               <div className="text-center">
-                <span className="text-xs text-slate-400">
-                  Are you an accounting firm with 100+ clients? <a href="#ca-network" className="text-indigo-400 hover:underline">Contact firm desk</a>
+                <span className="text-xs text-slate-300">
+                  Are you an accounting firm with 100+ clients? <a href="#ca-network" className="text-indigo-300 font-semibold underline hover:text-indigo-200">Contact firm desk</a>
                 </span>
               </div>
             </div>

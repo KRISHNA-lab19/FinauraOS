@@ -123,6 +123,7 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
           <button
             type="button"
             onClick={() => onNavigate('home')}
+            aria-label="Finaura Financial OS Home"
             className="flex items-center gap-2 cursor-pointer text-left bg-transparent border-0 p-0"
           >
             <FinauraLogo size="md" theme="dark" subtitle="FINANCIAL OS" />
@@ -131,7 +132,9 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
           <button
             type="button"
             onClick={() => onNavigate('home')}
-            className="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center font-bold text-lg mx-auto"
+            aria-label="Finaura Financial OS Home"
+            title="Finaura Financial OS Home"
+            className="w-10 h-10 rounded-xl bg-emerald-700 text-white flex items-center justify-center font-bold text-lg mx-auto cursor-pointer"
           >
             F
           </button>
@@ -140,10 +143,11 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
         <button
           type="button"
           onClick={onToggleCollapse}
+          aria-label={isCollapsed ? 'Expand Sidebar' : 'Collapse Sidebar'}
           className="p-1.5 text-slate-400 hover:text-white rounded-lg hover:bg-slate-800 transition-colors hidden md:block cursor-pointer"
           title={isCollapsed ? 'Expand Sidebar' : 'Collapse Sidebar'}
         >
-          <ChevronLeft className={`w-4 h-4 transition-transform ${isCollapsed ? 'rotate-180' : ''}`} />
+          <ChevronLeft className={`w-4 h-4 transition-transform ${isCollapsed ? 'rotate-180' : ''}`} aria-hidden="true" />
         </button>
       </div>
 
@@ -189,7 +193,7 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
                   }}
                   className={`w-full text-left p-2 rounded-lg text-xs flex items-center justify-between transition-colors ${
                     profile.businessName === biz.businessName
-                      ? 'bg-emerald-600 text-white font-bold'
+                      ? 'bg-emerald-700 text-white font-bold'
                       : 'text-slate-300 hover:bg-slate-700 hover:text-white'
                   }`}
                 >
@@ -225,7 +229,7 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
           onClick={() => onNavigate('home')}
           className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
             isTabActive('home', ['dashboard'])
-              ? 'bg-emerald-600 text-white shadow-sm'
+              ? 'bg-emerald-700 text-white shadow-sm'
               : 'text-slate-300 hover:text-white hover:bg-slate-800/80'
           }`}
           title="Home - Business overview and today's priorities"
@@ -264,12 +268,14 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
                 <button
                   type="button"
                   onClick={(e) => toggleCategory('finance', e)}
-                  className="p-1 text-slate-400 hover:text-white rounded"
+                  aria-label={expandedCategories.finance ? "Collapse Finance section" : "Expand Finance section"}
+                  aria-expanded={!!expandedCategories.finance}
+                  className="p-1 text-slate-400 hover:text-white rounded cursor-pointer"
                 >
                   {expandedCategories.finance ? (
-                    <ChevronDown className="w-3.5 h-3.5" />
+                    <ChevronDown className="w-3.5 h-3.5" aria-hidden="true" />
                   ) : (
-                    <ChevronRight className="w-3.5 h-3.5" />
+                    <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
                   )}
                 </button>
               </div>
@@ -325,12 +331,14 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
               <button
                 type="button"
                 onClick={(e) => toggleCategory('tax', e)}
-                className="p-1 text-slate-400 hover:text-white rounded"
+                aria-label={expandedCategories.tax ? "Collapse Tax section" : "Expand Tax section"}
+                aria-expanded={!!expandedCategories.tax}
+                className="p-1 text-slate-400 hover:text-white rounded cursor-pointer"
               >
                 {expandedCategories.tax ? (
-                  <ChevronDown className="w-3.5 h-3.5" />
+                  <ChevronDown className="w-3.5 h-3.5" aria-hidden="true" />
                 ) : (
-                  <ChevronRight className="w-3.5 h-3.5" />
+                  <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
                 )}
               </button>
             )}
@@ -388,12 +396,14 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
                 <button
                   type="button"
                   onClick={(e) => toggleCategory('compliance', e)}
-                  className="p-1 text-slate-400 hover:text-white rounded"
+                  aria-label={expandedCategories.compliance ? "Collapse Compliance section" : "Expand Compliance section"}
+                  aria-expanded={!!expandedCategories.compliance}
+                  className="p-1 text-slate-400 hover:text-white rounded cursor-pointer"
                 >
                   {expandedCategories.compliance ? (
-                    <ChevronDown className="w-3.5 h-3.5" />
+                    <ChevronDown className="w-3.5 h-3.5" aria-hidden="true" />
                   ) : (
-                    <ChevronRight className="w-3.5 h-3.5" />
+                    <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
                   )}
                 </button>
               </div>
@@ -427,7 +437,7 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
           onClick={() => onNavigate('documents')}
           className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
             isTabActive('documents')
-              ? 'bg-emerald-600 text-white shadow-sm'
+              ? 'bg-emerald-700 text-white shadow-sm'
               : 'text-slate-300 hover:text-white hover:bg-slate-800/80'
           }`}
           title="Documents - Financial and compliance documents"
@@ -456,12 +466,14 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
               <button
                 type="button"
                 onClick={(e) => toggleCategory('ai', e)}
-                className="p-1 text-slate-400 hover:text-white rounded"
+                aria-label={expandedCategories.ai ? "Collapse AI Intelligence section" : "Expand AI Intelligence section"}
+                aria-expanded={!!expandedCategories.ai}
+                className="p-1 text-slate-400 hover:text-white rounded cursor-pointer"
               >
                 {expandedCategories.ai ? (
-                  <ChevronDown className="w-3.5 h-3.5" />
+                  <ChevronDown className="w-3.5 h-3.5" aria-hidden="true" />
                 ) : (
-                  <ChevronRight className="w-3.5 h-3.5" />
+                  <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
                 )}
               </button>
             )}
@@ -508,12 +520,14 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
               <button
                 type="button"
                 onClick={(e) => toggleCategory('professionals', e)}
-                className="p-1 text-slate-400 hover:text-white rounded"
+                aria-label={expandedCategories.professionals ? "Collapse Professionals section" : "Expand Professionals section"}
+                aria-expanded={!!expandedCategories.professionals}
+                className="p-1 text-slate-400 hover:text-white rounded cursor-pointer"
               >
                 {expandedCategories.professionals ? (
-                  <ChevronDown className="w-3.5 h-3.5" />
+                  <ChevronDown className="w-3.5 h-3.5" aria-hidden="true" />
                 ) : (
-                  <ChevronRight className="w-3.5 h-3.5" />
+                  <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
                 )}
               </button>
             )}
@@ -545,7 +559,7 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
           onClick={() => onNavigate('calendar')}
           className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
             isTabActive('calendar')
-              ? 'bg-emerald-600 text-white shadow-sm'
+              ? 'bg-emerald-700 text-white shadow-sm'
               : 'text-slate-300 hover:text-white hover:bg-slate-800/80'
           }`}
           title="Calendar - Finance, tax, compliance and business tasks"

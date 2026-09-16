@@ -259,18 +259,18 @@ export const BreadcrumbNav: React.FC<BreadcrumbNavProps> = ({
               e.preventDefault();
               onNavigate('home');
             }}
-            className="flex items-center gap-1.5 font-bold text-slate-500 hover:text-blue-600 cursor-pointer transition-colors px-1.5 py-1 rounded-md hover:bg-slate-100"
+            className="flex items-center gap-1.5 font-bold text-slate-600 hover:text-blue-700 cursor-pointer transition-colors px-1.5 py-1 rounded-md hover:bg-slate-100"
             title="Navigate to #/workspace/home"
           >
             <Home className="w-3.5 h-3.5" />
             <span>{profile.businessName}</span>
           </a>
 
-          <ChevronRight className="w-3.5 h-3.5 text-slate-300 shrink-0" />
+          <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" aria-hidden="true" />
 
-          <span className="text-slate-400 font-medium px-0.5">{meta.category}</span>
+          <span className="text-slate-600 font-semibold px-0.5">{meta.category}</span>
 
-          <ChevronRight className="w-3.5 h-3.5 text-slate-300 shrink-0" />
+          <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" aria-hidden="true" />
 
           <a
             href={currentUrlHash}

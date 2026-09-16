@@ -39,9 +39,12 @@ export const ContextTooltip: React.FC<ContextTooltipProps> = ({
         onClick={() => setShow(!show)}
         onMouseEnter={() => setShow(true)}
         onMouseLeave={() => setShow(false)}
-        className="text-slate-400 hover:text-slate-700 transition-colors p-0.5 rounded"
+        aria-label={`Definition and statutory context for ${term}`}
+        aria-expanded={show}
+        title={`Definition and statutory context for ${term}`}
+        className="text-slate-400 hover:text-slate-700 transition-colors p-0.5 rounded cursor-pointer"
       >
-        <Info className="w-3.5 h-3.5" />
+        <Info className="w-3.5 h-3.5" aria-hidden="true" />
       </button>
 
       {show && (

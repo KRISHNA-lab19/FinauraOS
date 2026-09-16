@@ -373,6 +373,7 @@ export default function App() {
         <button
           type="button"
           onClick={() => handleNavigate('home')}
+          aria-label="Finaura Financial OS Home"
           className="flex items-center gap-2 cursor-pointer"
         >
           <FinauraLogo size="sm" theme="dark" subtitle="Financial OS" />

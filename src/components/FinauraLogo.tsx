@@ -7,6 +7,7 @@ interface FinauraLogoProps {
   subtitle?: string;
   className?: string;
   variant?: 'color' | 'monochrome' | 'white';
+  theme?: 'light' | 'dark';
 }
 
 export const FinauraLogoMark: React.FC<{ size?: number; className?: string; variant?: 'color' | 'monochrome' | 'white' }> = ({
@@ -134,6 +135,7 @@ export const FinauraLogo: React.FC<FinauraLogoProps> = ({
   subtitle,
   className = '',
   variant = 'color',
+  theme = 'light',
 }) => {
   const pixelSizes = {
     xs: 20,
@@ -144,16 +146,19 @@ export const FinauraLogo: React.FC<FinauraLogoProps> = ({
   };
 
   const pixelSize = typeof size === 'number' ? size : pixelSizes[size] || 32;
+  const isDark = theme === 'dark' || variant === 'white';
 
   return (
     <div className={`inline-flex items-center gap-2.5 ${className}`}>
-      <FinauraLogoMark size={pixelSize} variant={variant} />
+      <FinauraLogoMark size={pixelSize} variant={variant === 'white' || isDark ? (variant === 'white' ? 'white' : 'color') : variant} />
       
       {showWordmark && (
         <div className="flex flex-col justify-center leading-none">
           <div className="flex items-center gap-1.5">
             <span
-              className={`font-geist font-black tracking-tight text-slate-900 ${
+              className={`font-geist font-black tracking-tight ${
+                isDark ? 'text-white' : 'text-slate-900'
+              } ${
                 pixelSize <= 24
                   ? 'text-sm'
                   : pixelSize <= 32
@@ -167,7 +172,11 @@ export const FinauraLogo: React.FC<FinauraLogoProps> = ({
             </span>
           </div>
           {subtitle && (
-            <span className="text-xs font-medium text-slate-500 tracking-wide uppercase mt-0.5">
+            <span
+              className={`text-xs font-semibold tracking-wide uppercase mt-0.5 ${
+                isDark ? 'text-slate-300' : 'text-slate-600'
+              }`}
+            >
               {subtitle}
             </span>
           )}

@@ -48,9 +48,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h4 className="text-sm font-bold text-slate-900 font-geist">
+                <div className="text-sm font-bold text-slate-900 font-geist">
                   FIRST-TIME GUIDANCE MODE ACTIVE
-                </h4>
+                </div>
                 <span className="text-[10px] bg-white border border-slate-200 text-slate-700 font-semibold px-2 py-0.5 rounded-full uppercase">
                   Persona: {profile?.persona || 'startup'}
                 </span>

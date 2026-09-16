@@ -254,9 +254,14 @@ export const PublicLandingView: React.FC<PublicLandingProps> = ({
           muted
           playsInline
           preload="auto"
+          aria-hidden="true"
+          tabIndex={-1}
+          title="Decorative ambient background video"
           onSeeked={handleSeeked}
           onLoadedMetadata={handleLoadedMetadata}
-        />
+        >
+          <track kind="captions" src="data:text/vtt,WEBVTT" label="No speech audio" default />
+        </video>
 
         {/* Soft Vignette Gradient on Left to ensure contrast while preserving the person on the right */}
         <div className="absolute inset-0 bg-gradient-to-r from-white/95 via-white/75 sm:via-white/50 to-transparent pointer-events-none z-[5]" />
@@ -264,7 +269,7 @@ export const PublicLandingView: React.FC<PublicLandingProps> = ({
         {/* Hero Top Navbar (Fixed on hero, backdrop-blur) */}
         <header
           id="hero-navbar"
-          className="absolute top-0 left-0 right-0 z-20 w-full px-5 sm:px-8 py-4 sm:py-5 flex justify-between items-center bg-white/70 backdrop-blur-md border-b border-slate-200/50"
+          className="absolute top-0 left-0 right-0 z-20 w-full px-5 sm:px-8 py-4 sm:py-5 flex justify-between items-center bg-white/95 backdrop-blur-md border-b border-slate-200 shadow-xs"
         >
           {/* Left Brand Logo & Primary Navigation Links grouped together */}
           <div className="flex items-center gap-6 lg:gap-8">
@@ -282,40 +287,40 @@ export const PublicLandingView: React.FC<PublicLandingProps> = ({
             {/* Desktop Nav Links (Left-aligned immediately adjacent to logo) */}
             <nav
               id="hero-desktop-nav"
-              className="hidden md:flex items-center gap-5 lg:gap-6 text-sm lg:text-base text-slate-700 font-medium"
+              className="hidden md:flex items-center gap-5 lg:gap-6 text-sm lg:text-base text-slate-800 font-semibold"
             >
               <button
                 type="button"
                 onClick={() => scrollToSection('overview')}
-                className="hover:text-blue-600 transition-colors bg-transparent border-0 p-0 cursor-pointer"
+                className="hover:text-blue-700 transition-colors bg-transparent border-0 p-0 cursor-pointer"
               >
                 Overview
               </button>
               <button
                 type="button"
                 onClick={() => scrollToSection('architecture')}
-                className="hover:text-blue-600 transition-colors bg-transparent border-0 p-0 cursor-pointer"
+                className="hover:text-blue-700 transition-colors bg-transparent border-0 p-0 cursor-pointer"
               >
                 Architecture
               </button>
               <button
                 type="button"
                 onClick={() => scrollToSection('savings-estimator')}
-                className="hover:text-blue-600 transition-colors bg-transparent border-0 p-0 cursor-pointer"
+                className="hover:text-blue-700 transition-colors bg-transparent border-0 p-0 cursor-pointer"
               >
                 Tax Estimator
               </button>
               <button
                 type="button"
                 onClick={() => scrollToSection('ca-network')}
-                className="hover:text-blue-600 transition-colors bg-transparent border-0 p-0 cursor-pointer"
+                className="hover:text-blue-700 transition-colors bg-transparent border-0 p-0 cursor-pointer"
               >
                 CA Network
               </button>
               <button
                 type="button"
                 onClick={() => scrollToSection('pricing')}
-                className="hover:text-blue-600 transition-colors bg-transparent border-0 p-0 cursor-pointer"
+                className="hover:text-blue-700 transition-colors bg-transparent border-0 p-0 cursor-pointer"
               >
                 Pricing
               </button>
@@ -327,7 +332,7 @@ export const PublicLandingView: React.FC<PublicLandingProps> = ({
             <button
               type="button"
               onClick={() => setShowAuthModal(true)}
-              className="text-sm font-medium text-slate-700 hover:text-slate-900 px-3.5 py-1.5 rounded-lg hover:bg-slate-100/70 transition-colors cursor-pointer"
+              className="text-sm font-semibold text-slate-800 hover:text-black px-3.5 py-1.5 rounded-lg hover:bg-slate-100 transition-colors cursor-pointer"
             >
               Sign In
             </button>
@@ -519,9 +524,9 @@ export const PublicLandingView: React.FC<PublicLandingProps> = ({
       {/* 2. OVERVIEW & VALUE PROPOSITION SECTION */}
       <section id="overview" className="relative pt-12 pb-20 md:pt-16 md:pb-28 px-4 sm:px-6 lg:px-8 overflow-hidden bg-white">
         {/* Subtle Decorative Grid Pattern */}
-        <div className="absolute inset-0 bg-[linear-gradient(to_right,#f1f5f9_1px,transparent_1px),linear-gradient(to_bottom,#f1f5f9_1px,transparent_1px)] bg-[size:4rem_4rem] [mask-image:radial-gradient(ellipse_60%_50%_at_50%_0%,#000_70%,transparent_100%)] pointer-events-none opacity-60" />
+        <div aria-hidden="true" className="absolute inset-0 bg-[linear-gradient(to_right,#f1f5f9_1px,transparent_1px),linear-gradient(to_bottom,#f1f5f9_1px,transparent_1px)] bg-[size:4rem_4rem] [mask-image:radial-gradient(ellipse_60%_50%_at_50%_0%,#000_70%,transparent_100%)] pointer-events-none opacity-60 z-0" />
 
-        <div className="relative max-w-5xl mx-auto text-center flex flex-col items-center">
+        <div className="relative z-10 max-w-5xl mx-auto text-center flex flex-col items-center">
           {/* Target Audience Pill Badge */}
           <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-slate-100 text-slate-800 text-xs sm:text-sm font-medium mb-8 border border-slate-200 shadow-sm">
             <span className="w-2 h-2 rounded-full bg-blue-600" />
@@ -531,7 +536,7 @@ export const PublicLandingView: React.FC<PublicLandingProps> = ({
           {/* Main Headline */}
           <h1 className="text-3xl sm:text-5xl md:text-6xl font-bold tracking-tight text-slate-900 max-w-4xl leading-[1.14] mb-6">
             Business finance and compliance,{' '}
-            <span className="text-slate-500 font-semibold block sm:inline">
+            <span className="text-slate-600 font-semibold block sm:inline">
               without the accounting chaos.
             </span>
           </h1>
@@ -571,7 +576,7 @@ export const PublicLandingView: React.FC<PublicLandingProps> = ({
 
           {/* Action Pills Container - Tool Specific Actions Placed below main headline and value prop */}
           <div className="w-full max-w-3xl mx-auto mb-12">
-            <span className="text-xs font-bold uppercase tracking-wider text-slate-500 block mb-3">
+            <span className="text-xs font-bold uppercase tracking-wider text-slate-600 block mb-3">
               Explore specialized tools:
             </span>
             <div
@@ -635,20 +640,20 @@ export const PublicLandingView: React.FC<PublicLandingProps> = ({
           {/* Trust Highlights */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 sm:gap-6 pt-6 border-t border-slate-100 w-full max-w-3xl text-left">
             <div className="flex items-center gap-2.5">
-              <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-              <span className="text-xs sm:text-sm font-medium text-slate-700">100% Tax Compliant</span>
+              <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0" />
+              <span className="text-xs sm:text-sm font-semibold text-slate-800">100% Tax Compliant</span>
             </div>
             <div className="flex items-center gap-2.5">
-              <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-              <span className="text-xs sm:text-sm font-medium text-slate-700">Sec 44ADA &amp; 44AD</span>
+              <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0" />
+              <span className="text-xs sm:text-sm font-semibold text-slate-800">Sec 44ADA &amp; 44AD</span>
             </div>
             <div className="flex items-center gap-2.5">
-              <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-              <span className="text-xs sm:text-sm font-medium text-slate-700">GST 2B vs 3B Auto-Match</span>
+              <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0" />
+              <span className="text-xs sm:text-sm font-semibold text-slate-800">GST 2B vs 3B Auto-Match</span>
             </div>
             <div className="flex items-center gap-2.5">
-              <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-              <span className="text-xs sm:text-sm font-medium text-slate-700">ICAI Certified CAs</span>
+              <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0" />
+              <span className="text-xs sm:text-sm font-semibold text-slate-800">ICAI Certified CAs</span>
             </div>
           </div>
         </div>
@@ -767,11 +772,11 @@ export const PublicLandingView: React.FC<PublicLandingProps> = ({
               </div>
 
               {/* Right Column: Live Metric Snapshot Card */}
-              <div className="lg:col-span-5 bg-gradient-to-br from-slate-900 to-slate-800 text-white rounded-2xl p-6 sm:p-8 flex flex-col justify-between space-y-6 shadow-md">
+              <div className="lg:col-span-5 bg-slate-900 bg-gradient-to-br from-slate-900 to-slate-800 text-white rounded-2xl p-6 sm:p-8 flex flex-col justify-between space-y-6 shadow-md">
                 <div>
-                  <div className="flex items-center justify-between text-slate-400 text-xs font-semibold mb-4">
+                  <div className="flex items-center justify-between text-slate-300 text-xs font-semibold mb-4">
                     <span>FINAURA INTELLIGENCE ENGINE</span>
-                    <span className="inline-flex items-center gap-1 text-emerald-400">
+                    <span className="inline-flex items-center gap-1 text-emerald-300">
                       <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping" />
                       Live Reconciled
                     </span>
@@ -788,7 +793,7 @@ export const PublicLandingView: React.FC<PublicLandingProps> = ({
 
                   <div className="space-y-3 pt-4 border-t border-slate-700/80 text-xs text-slate-300">
                     <div className="flex justify-between items-center gap-2">
-                      <span className="text-slate-400 shrink-0">Demo Entity:</span>
+                      <span className="text-slate-300 shrink-0">Demo Entity:</span>
                       <span
                         className="font-semibold text-white text-right"
                         title={currentPersonaData.demoBusinessName}
@@ -797,12 +802,12 @@ export const PublicLandingView: React.FC<PublicLandingProps> = ({
                       </span>
                     </div>
                     <div className="flex justify-between items-center">
-                      <span className="text-slate-400">Audit Status:</span>
-                      <span className="text-emerald-400 font-semibold">100% Notice-Proof</span>
+                      <span className="text-slate-300">Audit Status:</span>
+                      <span className="text-emerald-300 font-semibold">100% Notice-Proof</span>
                     </div>
                     <div className="flex justify-between items-center">
-                      <span className="text-slate-400">CA Verified:</span>
-                      <span className="text-blue-400 font-semibold">Priya Sharma &amp; Associates (FCA)</span>
+                      <span className="text-slate-300">CA Verified:</span>
+                      <span className="text-blue-300 font-semibold">Priya Sharma &amp; Associates (FCA)</span>
                     </div>
                   </div>
                 </div>
@@ -927,9 +932,9 @@ export const PublicLandingView: React.FC<PublicLandingProps> = ({
 
       {/* 6. SAVINGS ESTIMATOR SECTION */}
       <section id="savings-estimator" className="py-20 px-4 sm:px-6 lg:px-8 max-w-5xl mx-auto">
-        <div className="bg-gradient-to-br from-blue-50 to-indigo-50/50 border border-blue-200/70 rounded-3xl p-6 sm:p-10">
+        <div className="bg-blue-50 bg-gradient-to-br from-blue-50 to-indigo-50/50 border border-blue-200/70 rounded-3xl p-6 sm:p-10">
           <div className="text-center max-w-2xl mx-auto mb-10">
-            <span className="text-xs font-bold text-blue-600 uppercase tracking-wider">
+            <span className="text-xs font-bold text-blue-800 uppercase tracking-wider">
               Interactive Estimator
             </span>
             <h2 className="text-3xl font-bold text-slate-900 mt-1 mb-2">
@@ -1002,7 +1007,7 @@ export const PublicLandingView: React.FC<PublicLandingProps> = ({
             {/* Results Snapshot */}
             <div className="bg-slate-900 text-white p-6 sm:p-8 rounded-2xl flex flex-col justify-between space-y-6 shadow-md">
               <div>
-                <span className="text-xs font-bold text-blue-400 uppercase tracking-wider">
+                <span className="text-xs font-bold text-blue-300 uppercase tracking-wider">
                   Estimated Annual Benefit
                 </span>
                 <div className="mt-3">
@@ -1017,12 +1022,12 @@ export const PublicLandingView: React.FC<PublicLandingProps> = ({
 
               <div className="pt-4 border-t border-slate-800 grid grid-cols-2 gap-4 text-xs">
                 <div>
-                  <span className="text-slate-400 block">Hours Saved:</span>
-                  <span className="text-base font-bold text-emerald-400">~{hoursSavedPerMonth} hrs/mo</span>
+                  <span className="text-slate-300 block">Hours Saved:</span>
+                  <span className="text-base font-bold text-emerald-300">~{hoursSavedPerMonth} hrs/mo</span>
                 </div>
                 <div>
-                  <span className="text-slate-400 block">Audit Penalty Risk:</span>
-                  <span className="text-base font-bold text-emerald-400">0% Guarantee</span>
+                  <span className="text-slate-300 block">Audit Penalty Risk:</span>
+                  <span className="text-base font-bold text-emerald-300">0% Guarantee</span>
                 </div>
               </div>
 
@@ -1044,7 +1049,7 @@ export const PublicLandingView: React.FC<PublicLandingProps> = ({
       <section id="ca-network" className="py-20 bg-slate-50 border-t border-slate-200 px-4 sm:px-6 lg:px-8">
         <div className="max-w-6xl mx-auto">
           <div className="text-center max-w-3xl mx-auto mb-16">
-            <span className="text-xs font-bold text-emerald-600 uppercase tracking-wider">
+            <span className="text-xs font-bold text-emerald-800 uppercase tracking-wider">
               On-Demand CA Network
             </span>
             <h2 className="text-3xl sm:text-4xl font-bold tracking-tight text-slate-900 mt-2 mb-4">

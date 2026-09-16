@@ -67,7 +67,7 @@ export const NextBestAction: React.FC<NextBestActionProps> = ({
             </span>
           </div>
 
-          <h3 className="text-base md:text-lg font-bold text-slate-900 tracking-tight">{title}</h3>
+          <h2 className="text-base md:text-lg font-bold text-slate-900 tracking-tight">{title}</h2>
           <p className="text-xs md:text-sm text-slate-600 line-clamp-2">{subtitle}</p>
         </div>
 
