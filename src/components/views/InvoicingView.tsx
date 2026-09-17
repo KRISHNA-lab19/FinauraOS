@@ -68,22 +68,22 @@ export const InvoicingView: React.FC<InvoicingViewProps> = ({
   const [currentStep, setCurrentStep] = useState<1 | 2 | 3 | 4 | 5>(1);
 
   // Dynamic Billed By (Supplier) details derived from logged-in user and business profile
-  const supplierBusinessName = profile?.businessName || 'Krishna Tech Enterprises';
-  const supplierContactName = currentUser?.name || profile?.contactName || 'Krishna Murthy';
-  const supplierEmail = currentUser?.email || 'mailbykrishna@gmail.com';
-  const supplierGstin = profile?.gstin || (profile?.gstStatus === 'registered' ? '29AABCF1234F1Z9' : 'Unregistered / Composition');
-  const supplierState = profile?.state ? `${profile.state} (Code: 29)` : 'Karnataka (Code: 29)';
+  const supplierBusinessName = profile?.businessName || currentUser?.name || 'Business Name';
+  const supplierContactName = currentUser?.name || profile?.contactName || 'Authorized Signatory';
+  const supplierEmail = currentUser?.email || profile?.email || '';
+  const supplierGstin = profile?.gstin || (profile?.gstStatus === 'registered' ? '' : 'Unregistered / Composition');
+  const supplierState = profile?.state ? `${profile.state}` : 'State';
 
   // Bank & UPI Details Management with LocalStorage persistence
   const initialBank: BankDetails = useMemo(() => {
     return profile?.bankDetails || {
-      bankName: 'HDFC Bank Ltd',
+      bankName: '',
       accountHolderName: supplierBusinessName,
-      accountNumber: '50200084920194',
-      ifscCode: 'HDFC0000184',
-      branchName: 'Indiranagar, Bengaluru',
+      accountNumber: '',
+      ifscCode: '',
+      branchName: '',
       accountType: 'Current',
-      upiId: 'mailbykrishna@okhdfcbank',
+      upiId: '',
     };
   }, [profile?.bankDetails, supplierBusinessName]);
 
@@ -144,14 +144,20 @@ export const InvoicingView: React.FC<InvoicingViewProps> = ({
   const [modalQrDataUrl, setModalQrDataUrl] = useState<string>('');
 
   // Invoice Form State
-  const [invoiceNumber, setInvoiceNumber] = useState(`INV-2024-00${(invoices?.length || 0) + 1}`);
+  const defaultDueDate = useMemo(() => {
+    const d = new Date();
+    d.setDate(d.getDate() + 15);
+    return d.toISOString().split('T')[0];
+  }, []);
+
+  const [invoiceNumber, setInvoiceNumber] = useState(`INV-${new Date().getFullYear()}-${String((invoices?.length || 0) + 1).padStart(3, '0')}`);
   const [clientName, setClientName] = useState('');
   const [clientEmail, setClientEmail] = useState('');
   const [clientGstin, setClientGstin] = useState('');
   const [items, setItems] = useState<InvoiceItem[]>([
-    { description: 'Consulting & Engineering Support', quantity: 1, rate: 75000, gstRate: 18, amount: 75000 },
+    { description: '', quantity: 1, rate: 0, gstRate: 18, amount: 0 },
   ]);
-  const [dueDate, setDueDate] = useState('2026-09-15');
+  const [dueDate, setDueDate] = useState(defaultDueDate);
 
   const subtotal = (items || []).reduce((acc, item) => acc + (item?.quantity || 0) * (item?.rate || 0), 0);
   const gstTotal = (items || []).reduce((acc, item) => acc + ((item?.quantity || 0) * (item?.rate || 0) * (item?.gstRate || 0)) / 100, 0);
@@ -160,18 +166,18 @@ export const InvoicingView: React.FC<InvoicingViewProps> = ({
   // Construct current working invoice object
   const currentWorkingInvoice: Invoice = useMemo(() => ({
     id: editingInvoiceId || `inv-${Date.now()}`,
-    invoiceNumber: invoiceNumber || `INV-2024-00${invoices.length + 1}`,
-    clientName: clientName || 'Enterprise Client Ltd',
-    clientEmail: clientEmail || 'accounts@client.com',
-    clientGstin: clientGstin || '29AABCK1234F1Z1',
+    invoiceNumber: invoiceNumber || `INV-${new Date().getFullYear()}-${String(invoices.length + 1).padStart(3, '0')}`,
+    clientName: clientName || 'Client Name',
+    clientEmail: clientEmail || '',
+    clientGstin: clientGstin || '',
     date: new Date().toISOString().split('T')[0],
-    dueDate: dueDate || '2026-09-15',
+    dueDate: dueDate || defaultDueDate,
     items,
     subtotal,
     gstAmount: gstTotal,
     total: totalAmount,
     status: 'sent',
-  }), [editingInvoiceId, invoiceNumber, invoices.length, clientName, clientEmail, clientGstin, dueDate, items, subtotal, gstTotal, totalAmount]);
+  }), [editingInvoiceId, invoiceNumber, invoices.length, clientName, clientEmail, clientGstin, dueDate, defaultDueDate, items, subtotal, gstTotal, totalAmount]);
 
   // Combined Supplier & Bank Details
   const supplierDetails: SupplierDetails = useMemo(() => ({
@@ -185,7 +191,11 @@ export const InvoicingView: React.FC<InvoicingViewProps> = ({
 
   // Generate QR Code for Current Invoice
   useEffect(() => {
-    const upiIdClean = (bankDetails.upiId || 'mailbykrishna@okhdfcbank').trim();
+    const upiIdClean = (bankDetails.upiId || '').trim();
+    if (!upiIdClean) {
+      setActiveQrDataUrl('');
+      return;
+    }
     const upiUrl = `upi://pay?pa=${encodeURIComponent(upiIdClean)}&pn=${encodeURIComponent(supplierBusinessName)}&am=${totalAmount}&cu=INR&tn=${encodeURIComponent('Invoice ' + (invoiceNumber || 'Payment'))}`;
 
     QRCode.toDataURL(upiUrl, {
@@ -204,7 +214,11 @@ export const InvoicingView: React.FC<InvoicingViewProps> = ({
   // Generate QR Code for Preview Modal Invoice
   useEffect(() => {
     if (previewInvoice) {
-      const upiIdClean = (bankDetails.upiId || 'mailbykrishna@okhdfcbank').trim();
+      const upiIdClean = (bankDetails.upiId || '').trim();
+      if (!upiIdClean) {
+        setPreviewQrDataUrl('');
+        return;
+      }
       const upiUrl = `upi://pay?pa=${encodeURIComponent(upiIdClean)}&pn=${encodeURIComponent(supplierBusinessName)}&am=${previewInvoice.total}&cu=INR&tn=${encodeURIComponent('Invoice ' + (previewInvoice.invoiceNumber || 'Payment'))}`;
 
       QRCode.toDataURL(upiUrl, {
@@ -224,9 +238,9 @@ export const InvoicingView: React.FC<InvoicingViewProps> = ({
   // Generate Live Dynamic QR Code inside the Modal based on VPA / UPI ID
   useEffect(() => {
     if (showBankModal) {
-      const upiIdClean = (bankForm.upiId || 'finaura@upi').trim();
-      const payeeName = bankForm.accountHolderName?.trim() || supplierBusinessName || 'Finaura Merchant';
-      const sampleAmt = totalAmount > 0 ? totalAmount : 25000;
+      const upiIdClean = (bankForm.upiId || '').trim();
+      const payeeName = bankForm.accountHolderName?.trim() || supplierBusinessName || 'Payee';
+      const sampleAmt = totalAmount > 0 ? totalAmount : 1000;
       const upiUrl = `upi://pay?pa=${encodeURIComponent(upiIdClean)}&pn=${encodeURIComponent(payeeName)}&am=${sampleAmt}&cu=INR&tn=${encodeURIComponent('Invoice Payment')}`;
 
       QRCode.toDataURL(upiUrl, {
@@ -245,12 +259,12 @@ export const InvoicingView: React.FC<InvoicingViewProps> = ({
 
   const handleStartNew = () => {
     setEditingInvoiceId(null);
-    setInvoiceNumber(`INV-2024-00${invoices.length + 1}`);
+    setInvoiceNumber(`INV-${new Date().getFullYear()}-${String(invoices.length + 1).padStart(3, '0')}`);
     setClientName('');
     setClientEmail('');
     setClientGstin('');
-    setItems([{ description: 'Consulting & Engineering Support', quantity: 1, rate: 75000, gstRate: 18, amount: 75000 }]);
-    setDueDate('2026-09-15');
+    setItems([{ description: '', quantity: 1, rate: 0, gstRate: 18, amount: 0 }]);
+    setDueDate(defaultDueDate);
     setCurrentStep(1);
     setIsCreating(true);
   };
@@ -445,20 +459,43 @@ export const InvoicingView: React.FC<InvoicingViewProps> = ({
         </div>
       </div>
 
-      {/* 09. NEXT BEST ACTION */}
-      {!isCreating && (
-        <NextBestAction
-          category="RECEIVABLES MANAGEMENT"
-          title="Send 1-Click Reminder for ₹42,000 Overdue Balance"
-          subtitle="Zepto Delivery Hubs (Invoice #INV-2024-002) is 14 days overdue."
-          urgency="urgent"
-          whyAmISeeingThis="Payment was due on Aug 16, 2026. Automated follow-up was not sent yet."
-          whatShouldIDo="Click 'Send Reminder' to ping the client finance desk with instant UPI QR payment link."
-          whatHappensNext="Client will receive invoice statement with direct QR code settlement."
-          actionLabel="SEND REMINDER"
-          onAction={() => alert('Automated payment reminder with dynamic UPI link sent to finance@zepto.co!')}
-        />
-      )}
+      {/* 09. NEXT BEST ACTION (Only for real overdue invoice or first invoice guidance) */}
+      {!isCreating && (() => {
+        const overdue = (invoices || []).find(
+          (i) => i.status === 'overdue' || (i.status === 'sent' && new Date(i.dueDate) < new Date())
+        );
+        if (overdue) {
+          return (
+            <NextBestAction
+              category="RECEIVABLES MANAGEMENT"
+              title={`Send Reminder for ₹${overdue.total.toLocaleString('en-IN')} Overdue Balance`}
+              subtitle={`${overdue.clientName} (Invoice #${overdue.invoiceNumber}) is overdue.`}
+              urgency="urgent"
+              whyAmISeeingThis={`Payment was due on ${overdue.dueDate}. Follow-up pending.`}
+              whatShouldIDo="Click 'Open Invoice' to review invoice statement and share dynamic UPI QR payment link."
+              whatHappensNext="Client will receive invoice statement with direct QR code settlement."
+              actionLabel="OPEN INVOICE"
+              onAction={() => setPreviewInvoice(overdue)}
+            />
+          );
+        }
+        if (invoices.length === 0) {
+          return (
+            <NextBestAction
+              category="INVOICE READINESS"
+              title="Issue Your First GST-Compliant Invoice"
+              subtitle="Generate a professional tax invoice with automated GST breakdown and instant dynamic UPI QR."
+              urgency="important"
+              whyAmISeeingThis="No sales invoices recorded yet in your business ledger."
+              whatShouldIDo="Click 'Create Invoice' to draft your first invoice and share with your client via PDF or Email."
+              whatHappensNext="Invoiced amount will automatically populate your GSTR-1 sales ledger and cash forecast."
+              actionLabel="CREATE INVOICE"
+              onAction={handleStartNew}
+            />
+          );
+        }
+        return null;
+      })()}
 
       {/* Main View Switcher between GST Monthly Report & All Invoices */}
       {!isCreating && (

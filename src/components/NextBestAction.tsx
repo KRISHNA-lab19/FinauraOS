@@ -16,7 +16,7 @@ interface NextBestActionProps {
 }
 
 export const NextBestAction: React.FC<NextBestActionProps> = ({
-  category = 'NEXT BEST ACTION',
+  category = 'Primary Focus Today',
   title,
   subtitle,
   urgency = 'important',
@@ -37,7 +37,7 @@ export const NextBestAction: React.FC<NextBestActionProps> = ({
       icon: 'text-red-500',
     },
     important: {
-      badge: 'bg-slate-100 text-slate-800 border border-slate-200',
+      badge: 'bg-slate-100 text-slate-700 border border-slate-200',
       border: 'border-l-4 border-l-slate-900',
       icon: 'text-slate-900',
     },
@@ -54,11 +54,11 @@ export const NextBestAction: React.FC<NextBestActionProps> = ({
   }[urgency];
 
   return (
-    <div className={`bg-white rounded-xl shadow-sm border border-slate-200 ${urgencyStyles.border} p-4 md:p-5 relative overflow-hidden group`}>
+    <div className={`bg-white rounded-xl shadow-xs border border-slate-200 ${urgencyStyles.border} p-4 md:p-5 relative overflow-hidden group`}>
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 relative z-10">
         <div className="flex-1 space-y-1.5">
           <div className="flex items-center gap-2">
-            <span className="flex items-center gap-1 text-[11px] font-bold tracking-wider text-slate-700 uppercase font-geist">
+            <span className="flex items-center gap-1 text-xs font-bold text-slate-700 font-geist">
               <Sparkles className="w-3.5 h-3.5 text-slate-500" />
               {category}
             </span>
@@ -71,10 +71,11 @@ export const NextBestAction: React.FC<NextBestActionProps> = ({
           <p className="text-xs md:text-sm text-slate-600 line-clamp-2">{subtitle}</p>
         </div>
 
-        <div className="flex items-center flex-wrap gap-2.5 pt-2 md:pt-0">
+        <div className="flex items-center flex-wrap gap-2 pt-2 md:pt-0">
           <button
+            type="button"
             onClick={() => setShowExplanation(!showExplanation)}
-            className="flex items-center gap-1.5 text-xs text-slate-600 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 px-3 py-2 rounded-lg font-medium transition-colors border border-slate-200"
+            className="flex items-center gap-1.5 text-xs text-slate-700 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 px-3 py-1.5 rounded-lg font-semibold transition-colors border border-slate-200 cursor-pointer"
           >
             <HelpCircle className="w-3.5 h-3.5 text-slate-500" />
             <span>Why?</span>
@@ -82,8 +83,9 @@ export const NextBestAction: React.FC<NextBestActionProps> = ({
 
           {onAskCA && (
             <button
+              type="button"
               onClick={onAskCA}
-              className="flex items-center gap-1.5 text-xs text-slate-700 hover:bg-slate-50 border border-slate-300 px-3 py-2 rounded-lg font-medium transition-colors"
+              className="flex items-center gap-1.5 text-xs text-slate-700 hover:bg-slate-50 bg-white border border-slate-200 px-3 py-1.5 rounded-lg font-semibold transition-colors cursor-pointer"
             >
               <ShieldCheck className="w-3.5 h-3.5 text-slate-500" />
               <span>Ask CA</span>
@@ -91,11 +93,12 @@ export const NextBestAction: React.FC<NextBestActionProps> = ({
           )}
 
           <button
+            type="button"
             onClick={onAction}
-            className="flex items-center gap-1.5 bg-slate-900 text-white hover:bg-slate-800 text-xs md:text-sm font-semibold px-4 py-2 rounded-lg shadow-sm transition-all active:scale-[0.98]"
+            className="flex items-center gap-1.5 bg-slate-900 text-white hover:bg-slate-800 text-xs font-bold px-3.5 py-1.5 rounded-lg shadow-xs transition-all active:scale-[0.98] cursor-pointer"
           >
             <span>{actionLabel}</span>
-            <ArrowRight className="w-4 h-4" />
+            <ArrowRight className="w-3.5 h-3.5" />
           </button>
         </div>
       </div>

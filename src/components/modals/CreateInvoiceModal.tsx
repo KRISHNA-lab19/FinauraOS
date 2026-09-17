@@ -14,19 +14,19 @@ export const CreateInvoiceModal: React.FC<CreateInvoiceModalProps> = ({
   onSave,
 }) => {
   const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
-  const [clientName, setClientName] = useState<string>('Zeta Innovations Pvt Ltd');
-  const [clientEmail, setClientEmail] = useState<string>('billing@zetainno.com');
-  const [clientGstin, setClientGstin] = useState<string>('27AABCS1234F1Z1');
+  const [clientName, setClientName] = useState<string>('');
+  const [clientEmail, setClientEmail] = useState<string>('');
+  const [clientGstin, setClientGstin] = useState<string>('');
   const [invoiceNumber, setInvoiceNumber] = useState<string>(`INV-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`);
   const [date, setDate] = useState<string>(new Date().toISOString().split('T')[0]);
   const [dueDate, setDueDate] = useState<string>(new Date(Date.now() + 15 * 86400000).toISOString().split('T')[0]);
   const [items, setItems] = useState([
     {
-      description: 'Brand Identity Design & Product UX System',
+      description: '',
       quantity: 1,
-      rate: 150000,
+      rate: 0,
       gstRate: 18,
-      amount: 150000,
+      amount: 0,
     },
   ]);
 
@@ -40,11 +40,11 @@ export const CreateInvoiceModal: React.FC<CreateInvoiceModalProps> = ({
     setItems([
       ...items,
       {
-        description: 'Additional Design Deliverable',
+        description: '',
         quantity: 1,
-        rate: 25000,
+        rate: 0,
         gstRate: 18,
-        amount: 25000,
+        amount: 0,
       },
     ]);
   };
@@ -55,20 +55,30 @@ export const CreateInvoiceModal: React.FC<CreateInvoiceModalProps> = ({
   };
 
   const handleSaveInvoice = () => {
+    const finalClient = clientName.trim() || 'Valued Customer';
     onSave({
       id: `inv-${Date.now()}`,
       invoiceNumber,
-      clientName,
-      clientEmail,
-      clientGstin,
+      clientName: finalClient,
+      clientEmail: clientEmail.trim(),
+      clientGstin: clientGstin.trim() || undefined,
       date,
       dueDate,
-      items,
+      items: items.map((it) => ({
+        ...it,
+        description: it.description.trim() || 'Professional Services',
+        amount: it.quantity * it.rate,
+      })),
       subtotal,
       gstAmount,
       total,
-      status: 'sent',
+      status: 'pending',
     });
+    // Reset
+    setClientName('');
+    setClientEmail('');
+    setClientGstin('');
+    setItems([{ description: '', quantity: 1, rate: 0, gstRate: 18, amount: 0 }]);
     onClose();
     setStep(1);
   };

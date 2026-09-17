@@ -180,7 +180,23 @@ export const CalendarWorkspaceView: React.FC<CalendarWorkspaceViewProps> = ({
           </div>
 
           <div className="space-y-3">
-            {filteredEvents.map((ev) => (
+            {filteredEvents.length === 0 ? (
+              <div className="p-8 bg-white border border-slate-200 rounded-xl text-center">
+                <CalendarIcon className="w-8 h-8 text-slate-400 mx-auto mb-2" />
+                <div className="text-sm font-bold text-slate-800">NO DEADLINES SCHEDULED</div>
+                <p className="text-xs text-slate-500 max-w-sm mx-auto mt-1 mb-4">
+                  You have no pending tax or statutory compliance deadlines for this filter. Add your own custom task or reminder.
+                </p>
+                <button
+                  type="button"
+                  onClick={onOpenAddTask}
+                  className="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold rounded-lg cursor-pointer inline-flex items-center gap-1.5"
+                >
+                  <Plus className="w-3.5 h-3.5" /> Add Task
+                </button>
+              </div>
+            ) : (
+              filteredEvents.map((ev) => (
               <div
                 key={ev.id}
                 className="p-4 bg-white border border-slate-200 rounded-xl shadow-2xs hover:border-slate-300 transition-all space-y-2"
@@ -240,7 +256,7 @@ export const CalendarWorkspaceView: React.FC<CalendarWorkspaceViewProps> = ({
                   )}
                 </div>
               </div>
-            ))}
+            )))}
           </div>
         </div>
       </div>

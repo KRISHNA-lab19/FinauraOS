@@ -14,36 +14,44 @@ export const AddTransactionModal: React.FC<AddTransactionModalProps> = ({
   onSave,
 }) => {
   const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
-  const [amount, setAmount] = useState<string>('24500');
+  const [amount, setAmount] = useState<string>('');
   const [type, setType] = useState<'debit' | 'credit'>('debit');
-  const [vendor, setVendor] = useState<string>('AWS Cloud Infrastructure');
-  const [description, setDescription] = useState<string>('Monthly Dedicated Hosting & Backup Storage');
+  const [vendor, setVendor] = useState<string>('');
+  const [description, setDescription] = useState<string>('');
   const [date, setDate] = useState<string>(new Date().toISOString().split('T')[0]);
   const [category, setCategory] = useState<string>('Software & Cloud');
   const [taxDeductible, setTaxDeductible] = useState<boolean>(true);
   const [gstEligible, setGstEligible] = useState<boolean>(true);
-  const [gstin, setGstin] = useState<string>('27AAACA1234J1Z5');
+  const [gstin, setGstin] = useState<string>('');
 
   if (!isOpen) return null;
 
   const handleComplete = () => {
+    const parsedAmount = parseFloat(amount) || 0;
+    if (parsedAmount <= 0) return;
+
     onSave({
       id: `tx-${Date.now()}`,
-      amount: parseFloat(amount) || 0,
+      amount: parsedAmount,
       type,
-      vendor,
-      description,
-      date: `Today, ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`,
+      vendor: vendor.trim() || (type === 'credit' ? 'Customer Payment' : 'Vendor Payment'),
+      description: description.trim() || `${category} transaction`,
+      date: date || new Date().toISOString().split('T')[0],
       suggestedCategory: category,
       userCategory: category,
-      confidence: 0.98,
+      confidence: 1.0,
       status: 'approved',
       taxDeductible,
       gstEligible,
-      whatHappensNext: 'Categorized to general ledger with automatic ITC claiming under GSTR-2B rules.',
+      whatHappensNext: 'Categorized to general ledger with updated financial analytics and tax computations.',
     });
-    onClose();
+    // Reset form
+    setAmount('');
+    setVendor('');
+    setDescription('');
+    setGstin('');
     setStep(1);
+    onClose();
   };
 
   return (

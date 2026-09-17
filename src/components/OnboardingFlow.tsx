@@ -19,7 +19,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { BusinessProfile, UserPersona, BusinessType, GSTStatus, PlanTier } from '../types';
-import { initialBusinessProfile } from '../data/initialData';
+import { defaultEmptyBusinessProfile } from '../lib/profile';
 import { FinauraLogo } from './FinauraLogo';
 import { getRecommendedPlan, getPlan } from '../lib/plans';
 
@@ -32,13 +32,13 @@ interface OnboardingFlowProps {
 export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
   onComplete,
   onBack,
-  initialProfile = initialBusinessProfile,
+  initialProfile = defaultEmptyBusinessProfile,
 }) => {
   // Stage in onboarding: 'welcome' | 'business' | 'finance' | 'import' | 'ai_scan' | 'first_moment' | 'plan_recommendation'
   const [stage, setStage] = useState<'welcome' | 'business' | 'finance' | 'import' | 'ai_scan' | 'first_moment' | 'plan_recommendation'>('welcome');
   
   // Profile form data
-  const [profile, setProfile] = useState<BusinessProfile>(initialProfile || initialBusinessProfile);
+  const [profile, setProfile] = useState<BusinessProfile>(initialProfile || defaultEmptyBusinessProfile);
   
   // Finance step sub-progress (e.g. 3 of 5)
   const [financeStep, setFinanceStep] = useState(1);

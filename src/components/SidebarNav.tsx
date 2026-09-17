@@ -38,7 +38,6 @@ import {
   Transaction,
 } from '../types';
 import { FinauraLogo } from './FinauraLogo';
-import { sampleBusinesses } from '../data/initialData';
 
 interface SidebarNavProps {
   currentTab: NavTab;
@@ -181,31 +180,26 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
           {showBusinessDropdown && (
             <div className="absolute top-full left-3 right-3 mt-1 bg-slate-800 border border-slate-700 rounded-xl shadow-2xl z-50 p-1.5 space-y-1 animate-in fade-in zoom-in-95">
               <div className="text-[10px] uppercase font-bold text-slate-400 px-2 py-1">
-                Switch Business Entity
+                Active Business Entity
               </div>
-              {sampleBusinesses.map((biz) => (
-                <button
-                  key={biz.businessName}
-                  type="button"
-                  onClick={() => {
-                    if (onSelectBusiness) onSelectBusiness(biz);
-                    setShowBusinessDropdown(false);
-                  }}
-                  className={`w-full text-left p-2 rounded-lg text-xs flex items-center justify-between transition-colors ${
-                    profile.businessName === biz.businessName
-                      ? 'bg-emerald-700 text-white font-bold'
-                      : 'text-slate-300 hover:bg-slate-700 hover:text-white'
-                  }`}
-                >
-                  <div className="truncate">
-                    <div className="font-semibold truncate">{biz.businessName}</div>
-                    <div className="text-[10px] opacity-75">{biz.gstin || 'Unregistered'}</div>
-                  </div>
-                  {profile.businessName === biz.businessName && (
-                    <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-                  )}
-                </button>
-              ))}
+              <div className="w-full text-left p-2 rounded-lg text-xs flex items-center justify-between bg-emerald-700/80 text-white font-bold">
+                <div className="truncate">
+                  <div className="font-semibold truncate">{profile.businessName}</div>
+                  <div className="text-[10px] opacity-75">{profile.gstin || 'GSTIN Unregistered'}</div>
+                </div>
+                <CheckCircle2 className="w-3.5 h-3.5 shrink-0 text-emerald-200" />
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowBusinessDropdown(false);
+                  onOpenSettings();
+                }}
+                className="w-full text-left p-2 rounded-lg text-xs flex items-center gap-1.5 text-slate-300 hover:bg-slate-700 hover:text-white transition-colors cursor-pointer"
+              >
+                <Settings className="w-3.5 h-3.5 text-slate-400" />
+                <span>Entity Settings & GSTIN</span>
+              </button>
             </div>
           )}
         </div>
@@ -624,14 +618,19 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
 
       </nav>
 
-      {/* 5. BOTTOM SIDEBAR */}
-      <div className="p-2.5 border-t border-slate-800/80 bg-slate-950/40 space-y-1">
+      {/* 5. UTILITY & SYSTEM NAVIGATION */}
+      <div className="p-2 border-t border-slate-800/80 bg-slate-950/40 space-y-0.5">
+        {!isCollapsed && (
+          <div className="px-3 pt-1 pb-1 text-[10px] font-extrabold uppercase tracking-wider text-slate-400">
+            System &amp; Support
+          </div>
+        )}
         
         {/* Help */}
         <button
           type="button"
           onClick={onOpenHelp}
-          className="w-full flex items-center gap-3 px-3 py-2 rounded-xl text-xs font-medium text-slate-400 hover:text-white hover:bg-slate-800/60 cursor-pointer"
+          className="w-full flex items-center gap-3 px-3 py-1.5 rounded-lg text-xs font-medium text-slate-400 hover:text-white hover:bg-slate-800/60 cursor-pointer transition-colors"
           title="Help & Guidance"
         >
           <HelpCircle className="w-4 h-4 shrink-0 text-slate-400" />
@@ -642,7 +641,7 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
         <button
           type="button"
           onClick={onOpenNotifications}
-          className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium text-slate-400 hover:text-white hover:bg-slate-800/60 cursor-pointer"
+          className="w-full flex items-center justify-between px-3 py-1.5 rounded-lg text-xs font-medium text-slate-400 hover:text-white hover:bg-slate-800/60 cursor-pointer transition-colors"
           title="Notifications"
         >
           <div className="flex items-center gap-3">
@@ -650,7 +649,7 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
             {!isCollapsed && <span>Notifications</span>}
           </div>
           {!isCollapsed && (
-            <span className="w-2 h-2 rounded-full bg-emerald-500" />
+            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
           )}
         </button>
 
@@ -658,7 +657,7 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
         <button
           type="button"
           onClick={() => onNavigate('billing')}
-          className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium cursor-pointer transition-colors ${
+          className={`w-full flex items-center justify-between px-3 py-1.5 rounded-lg text-xs font-medium cursor-pointer transition-colors ${
             currentTab === 'billing'
               ? 'bg-slate-800 text-emerald-400 font-bold'
               : 'text-slate-400 hover:text-white hover:bg-slate-800/60'
@@ -680,7 +679,7 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
         <button
           type="button"
           onClick={onOpenSettings}
-          className="w-full flex items-center gap-3 px-3 py-2 rounded-xl text-xs font-medium text-slate-400 hover:text-white hover:bg-slate-800/60 cursor-pointer"
+          className="w-full flex items-center gap-3 px-3 py-1.5 rounded-lg text-xs font-medium text-slate-400 hover:text-white hover:bg-slate-800/60 cursor-pointer transition-colors"
           title="Settings"
         >
           <Settings className="w-4 h-4 shrink-0 text-slate-400" />

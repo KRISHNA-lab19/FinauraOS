@@ -322,10 +322,10 @@ export const BreadcrumbNav: React.FC<BreadcrumbNavProps> = ({
         </div>
 
         {/* Right / Side: Quick actions, Universal search & AI */}
-        <div className="flex items-center gap-2.5 flex-wrap justify-start md:justify-end">
+        <div className="flex items-center gap-2 flex-wrap justify-start sm:justify-end">
           {/* Quick Universal Search Input */}
-          <div className="relative hidden lg:block">
-            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+          <div className="relative hidden md:block">
+            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
               value={searchQuery}
@@ -336,8 +336,8 @@ export const BreadcrumbNav: React.FC<BreadcrumbNavProps> = ({
                   setSearchQuery('');
                 }
               }}
-              placeholder="Search ledgers, invoices, GST rules... (↵)"
-              className="pl-8 pr-3 py-1.5 bg-slate-50 hover:bg-slate-100 focus:bg-white border border-slate-200 rounded-xl text-xs w-64 focus:outline-none focus:ring-2 focus:ring-emerald-500 transition-all font-medium"
+              placeholder="Search ledgers, GST rules... (↵)"
+              className="pl-8 pr-3 py-1.5 bg-slate-50 hover:bg-slate-100 focus:bg-white border border-slate-200 rounded-lg text-xs w-48 sm:w-52 focus:w-60 focus:outline-none focus:ring-2 focus:ring-emerald-600 transition-all font-medium text-slate-900 placeholder:text-slate-400"
             />
           </div>
 
@@ -345,9 +345,9 @@ export const BreadcrumbNav: React.FC<BreadcrumbNavProps> = ({
           <button
             type="button"
             onClick={() => onOpenAI()}
-            className="px-3 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-2xs transition-all"
+            className="px-3 py-1.5 bg-emerald-700 hover:bg-emerald-800 text-white rounded-lg text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-xs transition-all"
           >
-            <Sparkles className="w-3.5 h-3.5 text-emerald-600" />
+            <Sparkles className="w-3.5 h-3.5" />
             <span>Ask AI</span>
           </button>
 
@@ -356,11 +356,11 @@ export const BreadcrumbNav: React.FC<BreadcrumbNavProps> = ({
             <button
               type="button"
               onClick={onOpenNotifications}
-              className="p-2 text-slate-500 hover:text-slate-900 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-xl cursor-pointer relative transition-colors"
+              className="p-1.5 text-slate-500 hover:text-slate-900 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-lg cursor-pointer relative transition-colors"
               title="Notifications"
             >
               <Bell className="w-4 h-4" />
-              <span className="w-2 h-2 rounded-full bg-emerald-500 absolute top-1.5 right-1.5" />
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 absolute top-1 right-1" />
             </button>
           )}
         </div>

@@ -227,7 +227,7 @@ export const WorkspaceHeader: React.FC<WorkspaceHeaderProps> = ({
                     <span>View Public Landing Page</span>
                   </button>
 
-                  {currentUser?.isAuthenticated ? (
+                  {currentUser ? (
                     <button
                       type="button"
                       onClick={() => {

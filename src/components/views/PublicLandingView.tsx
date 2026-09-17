@@ -37,6 +37,8 @@ interface PublicLandingProps {
   onStartOnboarding?: () => void;
   onAuthenticate?: (user: UserAccount, persona?: UserPersona, businessName?: string) => void;
   onSelectPlan?: (planId: PlanTier, cycle: BillingCycle) => void;
+  initialAuthModalOpen?: boolean;
+  initialAuthMode?: 'login' | 'signup';
 }
 
 export const PublicLandingView: React.FC<PublicLandingProps> = ({
@@ -44,10 +46,23 @@ export const PublicLandingView: React.FC<PublicLandingProps> = ({
   onStartOnboarding,
   onAuthenticate,
   onSelectPlan,
+  initialAuthModalOpen = false,
+  initialAuthMode = 'login',
 }) => {
   const [selectedPersona, setSelectedPersona] = useState<UserPersona>('freelancer');
-  const [showAuthModal, setShowAuthModal] = useState(false);
+  const [showAuthModal, setShowAuthModal] = useState(initialAuthModalOpen);
+  const [authModalMode, setAuthModalMode] = useState<'login' | 'signup'>(initialAuthMode);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  useEffect(() => {
+    setShowAuthModal(initialAuthModalOpen);
+  }, [initialAuthModalOpen]);
+
+  useEffect(() => {
+    if (initialAuthMode) {
+      setAuthModalMode(initialAuthMode);
+    }
+  }, [initialAuthMode]);
   const [pillsVisible, setPillsVisible] = useState(false);
   const [copied, setCopied] = useState(false);
 
@@ -331,10 +346,25 @@ export const PublicLandingView: React.FC<PublicLandingProps> = ({
           <div className="hidden md:flex items-center gap-3">
             <button
               type="button"
-              onClick={() => setShowAuthModal(true)}
+              id="hero-nav-signin-btn"
+              onClick={() => {
+                setAuthModalMode('login');
+                setShowAuthModal(true);
+              }}
               className="text-sm font-semibold text-slate-800 hover:text-black px-3.5 py-1.5 rounded-lg hover:bg-slate-100 transition-colors cursor-pointer"
             >
               Sign In
+            </button>
+            <button
+              type="button"
+              id="hero-nav-signup-btn"
+              onClick={() => {
+                setAuthModalMode('signup');
+                setShowAuthModal(true);
+              }}
+              className="text-sm font-semibold text-slate-900 bg-slate-100 hover:bg-slate-200 border border-slate-200/80 px-3.5 py-1.5 rounded-lg transition-colors cursor-pointer"
+            >
+              Sign Up
             </button>
             <button
               type="button"
@@ -434,13 +464,27 @@ export const PublicLandingView: React.FC<PublicLandingProps> = ({
           </button>
           <button
             type="button"
+            id="mobile-nav-signin-btn"
             onClick={() => {
               setMobileMenuOpen(false);
+              setAuthModalMode('login');
               setShowAuthModal(true);
             }}
             className="text-left text-2xl font-semibold text-blue-600 underline underline-offset-4 hover:opacity-80 transition-opacity bg-transparent border-0 p-0 pt-2"
           >
             Sign In
+          </button>
+          <button
+            type="button"
+            id="mobile-nav-signup-btn"
+            onClick={() => {
+              setMobileMenuOpen(false);
+              setAuthModalMode('signup');
+              setShowAuthModal(true);
+            }}
+            className="text-left text-2xl font-semibold text-slate-800 hover:opacity-80 transition-opacity bg-transparent border-0 p-0 pt-2"
+          >
+            Sign Up
           </button>
         </div>
 
@@ -1165,10 +1209,11 @@ export const PublicLandingView: React.FC<PublicLandingProps> = ({
         </div>
       </footer>
 
-      {/* Auth Modal for Sign In */}
+      {/* Auth Modal for Sign In / Sign Up */}
       {showAuthModal && (
         <AuthModal
           isOpen={showAuthModal}
+          initialMode={authModalMode}
           onClose={() => setShowAuthModal(false)}
           onSuccess={(user) => {
             setShowAuthModal(false);

@@ -153,18 +153,21 @@ export async function supabaseSignIn(
   }
 }
 
-export async function supabaseSignInWithGoogle(): Promise<{ error: string | null }> {
+export async function supabaseSignInWithGoogle(
+  customRedirect?: string
+): Promise<{ error: string | null; url?: string | null }> {
   try {
-    const { error } = await supabase.auth.signInWithOAuth({
+    const callbackUrl = customRedirect || `${window.location.origin}/auth/callback`;
+    const { data, error } = await supabase.auth.signInWithOAuth({
       provider: 'google',
       options: {
-        redirectTo: window.location.origin,
+        redirectTo: callbackUrl,
       },
     });
     if (error) {
       return { error: error.message };
     }
-    return { error: null };
+    return { error: null, url: data?.url };
   } catch (err: any) {
     return { error: err?.message || 'Google OAuth initialization failed' };
   }

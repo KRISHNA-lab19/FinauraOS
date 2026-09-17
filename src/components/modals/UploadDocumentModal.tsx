@@ -14,18 +14,36 @@ export const UploadDocumentModal: React.FC<UploadDocumentModalProps> = ({
   onUpload,
 }) => {
   const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
-  const [fileName, setFileName] = useState<string>('HDFC_Bank_Statement_Aug2026.pdf');
+  const [fileName, setFileName] = useState<string>('');
+  const [fileSize, setFileSize] = useState<string>('');
   const [fileCategory, setFileCategory] = useState<DocumentItem['category']>('Bank Statement');
   const [isAiProcessing, setIsAiProcessing] = useState<boolean>(false);
-  const [extractedCount, setExtractedCount] = useState<number>(24);
+  const [extractedCount, setExtractedCount] = useState<number>(0);
 
   if (!isOpen) return null;
 
-  const handleSimulateUpload = () => {
+  const handleFilePicked = (file: File) => {
+    setFileName(file.name);
+    setFileSize(`${(file.size / (1024 * 1024)).toFixed(2)} MB`);
     setIsAiProcessing(true);
     setStep(2);
     setTimeout(() => {
       setIsAiProcessing(false);
+      setExtractedCount(Math.floor(Math.random() * 8) + 3);
+      setStep(3);
+    }, 1200);
+  };
+
+  const handleSimulateUpload = () => {
+    if (!fileName) {
+      setFileName(`Financial_Statement_${fileCategory.replace(/\s+/g, '_')}.pdf`);
+      setFileSize('1.2 MB');
+    }
+    setIsAiProcessing(true);
+    setStep(2);
+    setTimeout(() => {
+      setIsAiProcessing(false);
+      setExtractedCount(Math.floor(Math.random() * 5) + 3);
       setStep(3);
     }, 1200);
   };
@@ -33,18 +51,20 @@ export const UploadDocumentModal: React.FC<UploadDocumentModalProps> = ({
   const handleSave = () => {
     onUpload({
       id: `doc-${Date.now()}`,
-      name: fileName,
+      name: fileName || 'Uploaded_Document.pdf',
       category: fileCategory,
-      period: 'FY 2026-27 (Aug 2026)',
+      period: `FY ${new Date().getFullYear()}-${(new Date().getFullYear() + 1).toString().slice(2)}`,
       status: 'verified',
-      fileSize: '1.4 MB',
+      fileSize: fileSize || '0.8 MB',
       uploadedAt: 'Just now',
       whyNeeded: 'Required for automated general ledger reconciliation & GSTR-2B ITC verification.',
       whatHappensNext: 'Auto-mapped transactions to tax categories with zero manual keypunching.',
       extractedItemsCount: extractedCount,
     });
-    onClose();
+    setFileName('');
+    setFileSize('');
     setStep(1);
+    onClose();
   };
 
   return (
@@ -95,10 +115,16 @@ export const UploadDocumentModal: React.FC<UploadDocumentModalProps> = ({
               </div>
 
               {/* Drag & Drop Box */}
-              <div
-                onClick={handleSimulateUpload}
-                className="border-2 border-dashed border-slate-300 hover:border-emerald-500 bg-slate-50/60 hover:bg-emerald-50/30 rounded-2xl p-6 text-center cursor-pointer transition-all group"
-              >
+              <label className="border-2 border-dashed border-slate-300 hover:border-emerald-500 bg-slate-50/60 hover:bg-emerald-50/30 rounded-2xl p-6 text-center cursor-pointer transition-all group block">
+                <input
+                  type="file"
+                  accept=".pdf,.csv,.xlsx,.xls,.png,.jpg,.jpeg"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (file) handleFilePicked(file);
+                  }}
+                  className="hidden"
+                />
                 <div className="w-12 h-12 rounded-2xl bg-emerald-100 text-emerald-700 flex items-center justify-center mx-auto mb-3 group-hover:scale-105 transition-transform">
                   <UploadCloud className="w-6 h-6" />
                 </div>
@@ -108,7 +134,7 @@ export const UploadDocumentModal: React.FC<UploadDocumentModalProps> = ({
                   <Sparkles className="w-3.5 h-3.5" />
                   <span>AI OCR Extraction Enabled</span>
                 </div>
-              </div>
+              </label>
             </div>
           )}
 

@@ -35,6 +35,8 @@ import { subscriptionManager } from './lib/subscription';
 import { SubscriptionBillingView } from './components/views/SubscriptionBillingView';
 import { FinauraLogo } from './components/FinauraLogo';
 import { AuthModal } from './components/AuthModal';
+import { AuthCallback } from './components/AuthCallback';
+import { checkAndGetFinauraProfile, saveCompletedOnboarding } from './lib/profile';
 import {
   supabase,
   mapSupabaseUserToAccount,
@@ -42,18 +44,12 @@ import {
   syncTransactionsWithSupabase,
   syncInvoicesWithSupabase,
 } from './lib/supabase';
+import { sampleGovernmentUpdates } from './data/initialData';
+import { defaultEmptyBusinessProfile } from './lib/profile';
 import {
-  initialBusinessProfile,
-  sampleTransactions,
-  sampleInvoices,
-  sampleDocuments,
-  sampleComplianceActions,
-  sampleGovernmentUpdates,
-  sampleActiveCAService,
-  sampleExpensesSummary,
-  sampleCalendarEvents,
-  sampleBusinesses,
-} from './data/initialData';
+  loadUserFinancialData,
+  saveUserFinancialData,
+} from './lib/userDataStore';
 import { OnboardingFlow } from './components/OnboardingFlow';
 import { DashboardView } from './components/views/DashboardView';
 import { FinanceWorkspaceView } from './components/views/FinanceWorkspaceView';
@@ -84,21 +80,26 @@ export default function App() {
   // Global Initial Loading state for bootstrap
   const [isInitializing, setIsInitializing] = useState(true);
 
-  // Application view mode: 'public_landing' | 'workspace' | 'onboarding'
-  const [viewMode, setViewMode] = useState<'public_landing' | 'workspace' | 'onboarding'>('public_landing');
+  // Application view mode: 'public_landing' | 'workspace' | 'onboarding' | 'auth_callback'
+  const [viewMode, setViewMode] = useState<'public_landing' | 'workspace' | 'onboarding' | 'auth_callback'>('public_landing');
   const [currentTab, setCurrentTab] = useState<NavTab>('home');
   const [currentSubTab, setCurrentSubTab] = useState<string | undefined>(undefined);
 
-  // Domain Datasets State
-  const [profile, setProfile] = useState<BusinessProfile>(initialBusinessProfile);
-  const [transactions, setTransactions] = useState<Transaction[]>(sampleTransactions);
-  const [invoices, setInvoices] = useState<Invoice[]>(sampleInvoices);
-  const [documents, setDocuments] = useState<UploadedDoc[]>(sampleDocuments);
-  const [complianceActions, setComplianceActions] = useState<ComplianceAction[]>(sampleComplianceActions);
+  // Authenticated User Session State
+  const [currentUser, setCurrentUser] = useState<UserAccount | null>(null);
+  const [onboardingCompleted, setOnboardingCompleted] = useState<boolean>(false);
+  const [authModalMode, setAuthModalMode] = useState<'login' | 'signup'>('login');
+
+  // Domain Datasets State initialized to real user-driven empty data
+  const [profile, setProfile] = useState<BusinessProfile>(defaultEmptyBusinessProfile);
+  const [transactions, setTransactions] = useState<Transaction[]>([]);
+  const [invoices, setInvoices] = useState<Invoice[]>([]);
+  const [documents, setDocuments] = useState<UploadedDoc[]>([]);
+  const [complianceActions, setComplianceActions] = useState<ComplianceAction[]>([]);
   const [governmentUpdates, setGovernmentUpdates] = useState<GovernmentUpdate[]>(sampleGovernmentUpdates);
-  const [caServices, setCaServices] = useState<CAServiceRequest[]>([sampleActiveCAService]);
-  const [expenses, setExpenses] = useState<ExpenseCategorySummary[]>(sampleExpensesSummary);
-  const [calendarEvents, setCalendarEvents] = useState<CalendarEventItem[]>(sampleCalendarEvents);
+  const [caServices, setCaServices] = useState<CAServiceRequest[]>([]);
+  const [expenses, setExpenses] = useState<ExpenseCategorySummary[]>([]);
+  const [calendarEvents, setCalendarEvents] = useState<CalendarEventItem[]>([]);
 
   // Subscription & Billing State (Phases 7, 8, 9, 10, 11)
   const [subscription, setSubscription] = useState<UserSubscription>(() =>
@@ -124,18 +125,6 @@ export default function App() {
     setBillingInvoices(updated);
   };
 
-  // Authenticated User Session State
-  const [currentUser, setCurrentUser] = useState<UserAccount | null>({
-    id: 'usr_default_01',
-    name: 'Aura Studio Director',
-    email: 'director@auradesignstudio.in',
-    provider: 'google',
-    isEmailVerified: true,
-    connectedAccounts: {
-      google: { email: 'director@auradesignstudio.in', connectedAt: '2026-08-20T10:00:00Z' },
-    },
-  });
-
   // Modals visibility state
   const [showWorkspaceAuthModal, setShowWorkspaceAuthModal] = useState(false);
   const [showAddTransactionModal, setShowAddTransactionModal] = useState(false);
@@ -155,75 +144,245 @@ export default function App() {
   const [isAIDrawerOpen, setIsAIDrawerOpen] = useState(false);
   const [aiPrompt, setAiPrompt] = useState<string | undefined>(undefined);
 
-  // Simulate initial bootstrap loading on mount
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      setIsInitializing(false);
-    }, 1100);
-    return () => clearTimeout(timer);
-  }, []);
+  // Helper to parse the current URL path & hash
+  const parseCurrentLocation = () => {
+    const pathname = window.location.pathname.toLowerCase();
+    const rawHash = window.location.hash.replace(/^#\/?/, '').toLowerCase();
+
+    // 1. Auth callback route
+    if (pathname === '/auth/callback' || rawHash.startsWith('auth/callback')) {
+      return { type: 'auth_callback' as const };
+    }
+
+    // 2. Sign In route
+    if (pathname === '/signin' || pathname === '/login' || rawHash === 'signin' || rawHash === 'login') {
+      return { type: 'signin' as const };
+    }
+
+    // 3. Sign Up route
+    if (pathname === '/signup' || pathname === '/register' || rawHash === 'signup' || rawHash === 'register') {
+      return { type: 'signup' as const };
+    }
+
+    // 4. Onboarding route
+    if (pathname === '/onboarding' || rawHash === 'onboarding') {
+      return { type: 'onboarding' as const };
+    }
+
+    // 5. Dashboard / Workspace route
+    if (
+      pathname === '/dashboard' ||
+      rawHash === 'dashboard' ||
+      pathname.startsWith('/workspace') ||
+      rawHash.startsWith('workspace') ||
+      rawHash === 'home'
+    ) {
+      const pathSuffix = rawHash.startsWith('workspace/')
+        ? rawHash.replace(/^workspace\//, '')
+        : pathname.startsWith('/workspace/')
+        ? pathname.replace(/^\/workspace\//, '')
+        : rawHash === 'home'
+        ? 'home'
+        : 'home';
+
+      const [tabPart, subTabPart] = pathSuffix.split('/');
+      return {
+        type: 'workspace' as const,
+        tab: (tabPart || 'home') as NavTab,
+        subTab: subTabPart || undefined,
+      };
+    }
+
+    return { type: 'landing' as const };
+  };
+
+  // Synchronize route with authentication & onboarding states
+  const syncRouteWithState = (
+    user: UserAccount | null,
+    isDoneOnboarding: boolean
+  ) => {
+    const loc = parseCurrentLocation();
+
+    if (loc.type === 'auth_callback') {
+      setViewMode('auth_callback');
+      return;
+    }
+
+    // Unauthenticated user navigation rules
+    if (!user) {
+      if (loc.type === 'workspace' || loc.type === 'onboarding') {
+        // Protected Route: redirect unauthenticated user to /signin
+        setViewMode('public_landing');
+        setAuthModalMode('login');
+        setShowWorkspaceAuthModal(true);
+        if (window.location.hash !== '#/signin') {
+          window.location.hash = '#/signin';
+        }
+        return;
+      }
+
+      if (loc.type === 'signin') {
+        setViewMode('public_landing');
+        setAuthModalMode('login');
+        setShowWorkspaceAuthModal(true);
+        return;
+      }
+
+      if (loc.type === 'signup') {
+        setViewMode('public_landing');
+        setAuthModalMode('signup');
+        setShowWorkspaceAuthModal(true);
+        return;
+      }
+
+      // Default: Public Landing
+      setViewMode('public_landing');
+      setShowWorkspaceAuthModal(false);
+      return;
+    }
+
+    // Authenticated user navigation rules
+    if (loc.type === 'signin' || loc.type === 'signup') {
+      setShowWorkspaceAuthModal(false);
+      if (isDoneOnboarding) {
+        setViewMode('workspace');
+        setCurrentTab('home');
+        if (window.location.hash !== '#/workspace/home') {
+          window.location.hash = '#/workspace/home';
+        }
+      } else {
+        setViewMode('onboarding');
+        if (window.location.hash !== '#/onboarding') {
+          window.location.hash = '#/onboarding';
+        }
+      }
+      return;
+    }
+
+    if (loc.type === 'onboarding') {
+      setViewMode('onboarding');
+      setShowWorkspaceAuthModal(false);
+      return;
+    }
+
+    if (loc.type === 'workspace') {
+      if (!isDoneOnboarding) {
+        // Enforce onboarding completion before entering dashboard
+        setViewMode('onboarding');
+        setShowWorkspaceAuthModal(false);
+        if (window.location.hash !== '#/onboarding') {
+          window.location.hash = '#/onboarding';
+        }
+        return;
+      }
+
+      setViewMode('workspace');
+      setShowWorkspaceAuthModal(false);
+      if (loc.tab) setCurrentTab(loc.tab);
+      if (loc.subTab) setCurrentSubTab(loc.subTab);
+      return;
+    }
+
+    // Default for authenticated user visiting landing
+    setViewMode('public_landing');
+    setShowWorkspaceAuthModal(false);
+  };
 
   // Check for active Supabase session on startup and subscribe to auth state changes
   useEffect(() => {
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      if (session?.user) {
-        const userAccount = mapSupabaseUserToAccount(session.user);
-        setCurrentUser(userAccount);
-      }
-    });
+    let isMounted = true;
 
-    const { data: authListener } = supabase.auth.onAuthStateChange((_event, session) => {
+    async function bootstrapAuth() {
+      try {
+        const { data: { session }, error: sessionError } = await supabase.auth.getSession();
+
+        if (sessionError) {
+          console.warn('Supabase getSession error:', sessionError.message);
+        }
+
+        if (session?.user) {
+          const userAccount = mapSupabaseUserToAccount(session.user);
+          const profileResult = await checkAndGetFinauraProfile(session.user);
+          const userFinancialData = await loadUserFinancialData(session.user.id);
+
+          if (!isMounted) return;
+          setCurrentUser(userAccount);
+          setProfile(profileResult.profile);
+          setOnboardingCompleted(profileResult.onboarding_completed);
+          setTransactions(userFinancialData.transactions || []);
+          setInvoices(userFinancialData.invoices || []);
+          setDocuments(userFinancialData.documents || []);
+
+          syncRouteWithState(userAccount, profileResult.onboarding_completed);
+        } else {
+          if (!isMounted) return;
+          setCurrentUser(null);
+          setOnboardingCompleted(false);
+          setTransactions([]);
+          setInvoices([]);
+          setDocuments([]);
+          syncRouteWithState(null, false);
+        }
+      } catch (err) {
+        console.warn('Error during session bootstrap:', err);
+        if (isMounted) {
+          setCurrentUser(null);
+          syncRouteWithState(null, false);
+        }
+      } finally {
+        if (isMounted) {
+          setIsInitializing(false);
+        }
+      }
+    }
+
+    bootstrapAuth();
+
+    // Subscribe to auth state changes
+    const { data: authListener } = supabase.auth.onAuthStateChange(async (event, session) => {
       if (session?.user) {
         const userAccount = mapSupabaseUserToAccount(session.user);
+        const profileResult = await checkAndGetFinauraProfile(session.user);
+        const userFinancialData = await loadUserFinancialData(session.user.id);
+        if (!isMounted) return;
         setCurrentUser(userAccount);
-      } else if (_event === 'SIGNED_OUT') {
+        setProfile(profileResult.profile);
+        setOnboardingCompleted(profileResult.onboarding_completed);
+        setTransactions(userFinancialData.transactions || []);
+        setInvoices(userFinancialData.invoices || []);
+        setDocuments(userFinancialData.documents || []);
+      } else if (event === 'SIGNED_OUT') {
+        if (!isMounted) return;
         setCurrentUser(null);
+        setOnboardingCompleted(false);
+        setProfile(defaultEmptyBusinessProfile);
+        setTransactions([]);
+        setInvoices([]);
+        setDocuments([]);
+        setExpenses([]);
+        setCalendarEvents([]);
+        setViewMode('public_landing');
+        setAuthModalMode('login');
+        setShowWorkspaceAuthModal(true);
+        window.location.hash = '#/signin';
       }
     });
 
     return () => {
+      isMounted = false;
       authListener?.subscription?.unsubscribe();
     };
   }, []);
 
-  // URL Hash Synchronizer: Parses tab and subTab from window.location.hash
+  // URL Hash Synchronizer: Listens to hashchange events
   useEffect(() => {
     const handleHashChange = () => {
-      const rawHash = window.location.hash.replace(/^#\/?/, '');
-      if (!rawHash || rawHash === 'landing') {
-        setViewMode('public_landing');
-        return;
-      }
-      if (rawHash === 'onboarding') {
-        setViewMode('onboarding');
-        return;
-      }
-
-      const cleanPath = rawHash.replace(/^workspace\//, '');
-      const [tabPart, subTabPart] = cleanPath.split('/');
-      const validTabs: NavTab[] = [
-        'home', 'dashboard', 'finance', 'accounting', 'expenses', 'invoices',
-        'receivables', 'payables', 'cashflow', 'tax', 'compliance', 'documents',
-        'ai', 'ask_ai', 'professionals', 'ca_services', 'calendar', 'customers',
-        'vendors', 'payroll', 'inventory', 'reports', 'integrations', 'settings',
-        'billing', 'notifications', 'help'
-      ];
-
-      if (validTabs.includes(tabPart as NavTab)) {
-        setViewMode('workspace');
-        setCurrentTab(tabPart as NavTab);
-        setCurrentSubTab(subTabPart || undefined);
-      }
+      syncRouteWithState(currentUser, onboardingCompleted);
     };
-
-    // If user loaded with a specific route in hash, reflect it
-    if (window.location.hash && window.location.hash !== '#/landing') {
-      handleHashChange();
-    }
 
     window.addEventListener('hashchange', handleHashChange);
     return () => window.removeEventListener('hashchange', handleHashChange);
-  }, []);
+  }, [currentUser, onboardingCompleted]);
 
   const handleNavigate = (tab: NavTab, subTab?: string) => {
     setCurrentTab(tab);
@@ -240,16 +399,65 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const handleAuthSuccess = (user: UserAccount, customPersona?: UserPersona, customBusinessName?: string) => {
+  const handleAuthSuccess = async (user: UserAccount, customPersona?: UserPersona, customBusinessName?: string) => {
     setCurrentUser(user);
-    if (user.name) {
-      setProfile((prev) => ({
-        ...prev,
-        contactName: user.name,
-        businessName: customBusinessName || prev.businessName,
-        persona: customPersona || prev.persona,
-      }));
+    const profileResult = await checkAndGetFinauraProfile(user);
+    const userFinancialData = await loadUserFinancialData(user.id);
+    setProfile(profileResult.profile);
+    setOnboardingCompleted(profileResult.onboarding_completed);
+    setTransactions(userFinancialData.transactions || []);
+    setInvoices(userFinancialData.invoices || []);
+    setDocuments(userFinancialData.documents || []);
+    setShowWorkspaceAuthModal(false);
+
+    if (profileResult.onboarding_completed) {
+      setViewMode('workspace');
+      setCurrentTab('home');
+      window.location.hash = '#/workspace/home';
+    } else {
+      setViewMode('onboarding');
+      window.location.hash = '#/onboarding';
     }
+  };
+
+  const handleAuthCallbackSuccess = async (
+    user: UserAccount,
+    userProfile: BusinessProfile,
+    destination: '/dashboard' | '/onboarding'
+  ) => {
+    setCurrentUser(user);
+    setProfile(userProfile);
+    const isDone = destination === '/dashboard';
+    setOnboardingCompleted(isDone);
+    const userFinancialData = await loadUserFinancialData(user.id);
+    setTransactions(userFinancialData.transactions || []);
+    setInvoices(userFinancialData.invoices || []);
+    setDocuments(userFinancialData.documents || []);
+    setShowWorkspaceAuthModal(false);
+
+    if (isDone) {
+      setViewMode('workspace');
+      setCurrentTab('home');
+      window.location.hash = '#/workspace/home';
+    } else {
+      setViewMode('onboarding');
+      window.location.hash = '#/onboarding';
+    }
+  };
+
+  const handleOnboardingComplete = async (newProfile: BusinessProfile, chosenPlan?: PlanTier) => {
+    setProfile(newProfile);
+    if (chosenPlan) {
+      handleUpdateSubscription({
+        ...subscription,
+        planId: chosenPlan,
+      });
+    }
+
+    if (currentUser?.id) {
+      await saveCompletedOnboarding(currentUser.id, newProfile);
+    }
+    setOnboardingCompleted(true);
     setViewMode('workspace');
     setCurrentTab('home');
     window.location.hash = '#/workspace/home';
@@ -258,8 +466,17 @@ export default function App() {
   const handleSignOut = async () => {
     await supabaseSignOut();
     setCurrentUser(null);
+    setOnboardingCompleted(false);
+    setProfile(defaultEmptyBusinessProfile);
+    setTransactions([]);
+    setInvoices([]);
+    setDocuments([]);
+    setExpenses([]);
+    setCalendarEvents([]);
     setViewMode('public_landing');
-    window.location.hash = '#/landing';
+    setAuthModalMode('login');
+    setShowWorkspaceAuthModal(true);
+    window.location.hash = '#/signin';
   };
 
   const handleSelectBusiness = (business: BusinessProfile) => {
@@ -269,6 +486,13 @@ export default function App() {
   const handleUpdateTransaction = (id: string, updates: Partial<Transaction>) => {
     setTransactions((prev) => {
       const updated = prev.map((tx) => (tx.id === id ? { ...tx, ...updates } : tx));
+      if (currentUser?.id) {
+        saveUserFinancialData(currentUser.id, {
+          transactions: updated,
+          invoices,
+          documents,
+        });
+      }
       syncTransactionsWithSupabase(updated);
       return updated;
     });
@@ -277,6 +501,13 @@ export default function App() {
   const handleAddTransaction = (newTx: Transaction) => {
     setTransactions((prev) => {
       const updated = [newTx, ...prev];
+      if (currentUser?.id) {
+        saveUserFinancialData(currentUser.id, {
+          transactions: updated,
+          invoices,
+          documents,
+        });
+      }
       syncTransactionsWithSupabase(updated);
       return updated;
     });
@@ -285,13 +516,30 @@ export default function App() {
   const handleAddInvoice = (newInvoice: Invoice) => {
     setInvoices((prev) => {
       const updated = [newInvoice, ...prev];
+      if (currentUser?.id) {
+        saveUserFinancialData(currentUser.id, {
+          transactions,
+          invoices: updated,
+          documents,
+        });
+      }
       syncInvoicesWithSupabase(updated);
       return updated;
     });
   };
 
   const handleUploadDoc = (newDoc: UploadedDoc) => {
-    setDocuments((prev) => [newDoc, ...prev]);
+    setDocuments((prev) => {
+      const updated = [newDoc, ...prev];
+      if (currentUser?.id) {
+        saveUserFinancialData(currentUser.id, {
+          transactions,
+          invoices,
+          documents: updated,
+        });
+      }
+      return updated;
+    });
   };
 
   const handleAddCalendarTask = (newTask: CalendarEventItem) => {
@@ -308,25 +556,52 @@ export default function App() {
     return <GlobalLoadingScreen message="Initializing Finaura Financial OS & GST Ledger..." />;
   }
 
-  // 1. PUBLIC LANDING VIEW
+  // 1. AUTH CALLBACK VIEW (/auth/callback)
+  if (viewMode === 'auth_callback') {
+    return (
+      <AuthCallback
+        onSuccess={handleAuthCallbackSuccess}
+        onNavigateToSignIn={() => {
+          setViewMode('public_landing');
+          setAuthModalMode('login');
+          setShowWorkspaceAuthModal(true);
+          window.location.hash = '#/signin';
+        }}
+      />
+    );
+  }
+
+  // 2. PUBLIC LANDING VIEW
   if (viewMode === 'public_landing') {
     return (
       <PublicLandingView
+        initialAuthModalOpen={showWorkspaceAuthModal}
+        initialAuthMode={authModalMode}
         onEnterApp={(customPersona?: UserPersona, customBusinessName?: string) => {
-          if (customPersona) {
-            setProfile((prev) => ({
-              ...prev,
-              persona: customPersona,
-              businessName: customBusinessName || prev.businessName,
-            }));
+          if (currentUser) {
+            if (onboardingCompleted) {
+              setViewMode('workspace');
+              setCurrentTab('home');
+              window.location.hash = '#/workspace/home';
+            } else {
+              setViewMode('onboarding');
+              window.location.hash = '#/onboarding';
+            }
+          } else {
+            setAuthModalMode('login');
+            setShowWorkspaceAuthModal(true);
+            window.location.hash = '#/signin';
           }
-          setViewMode('workspace');
-          setCurrentTab('home');
-          window.location.hash = '#/workspace/home';
         }}
         onStartOnboarding={() => {
-          setViewMode('onboarding');
-          window.location.hash = '#/onboarding';
+          if (currentUser) {
+            setViewMode('onboarding');
+            window.location.hash = '#/onboarding';
+          } else {
+            setAuthModalMode('signup');
+            setShowWorkspaceAuthModal(true);
+            window.location.hash = '#/signup';
+          }
         }}
         onAuthenticate={handleAuthSuccess}
         onSelectPlan={(planId, cycle) => {
@@ -337,29 +612,35 @@ export default function App() {
             status: 'active',
           };
           handleUpdateSubscription(updatedSub);
-          setViewMode('workspace');
-          setCurrentTab('billing');
-          window.location.hash = '#/workspace/billing';
+          if (currentUser) {
+            setViewMode('workspace');
+            setCurrentTab('billing');
+            window.location.hash = '#/workspace/billing';
+          } else {
+            setAuthModalMode('signup');
+            setShowWorkspaceAuthModal(true);
+            window.location.hash = '#/signup';
+          }
         }}
       />
     );
   }
 
-  // 2. ONBOARDING FLOW VIEW
+  // 3. ONBOARDING FLOW VIEW
   if (viewMode === 'onboarding') {
     return (
       <OnboardingFlow
         initialProfile={profile}
-        onComplete={(newProfile, chosenPlan) => {
-          setProfile(newProfile);
-          if (chosenPlan) {
-            handleUpdateSubscription({
-              ...subscription,
-              planId: chosenPlan,
-            });
+        onComplete={handleOnboardingComplete}
+        onBack={() => {
+          if (onboardingCompleted) {
+            setViewMode('workspace');
+            setCurrentTab('home');
+            window.location.hash = '#/workspace/home';
+          } else {
+            setViewMode('public_landing');
+            window.location.hash = '#/landing';
           }
-          setViewMode('workspace');
-          setCurrentTab('home');
         }}
       />
     );
@@ -499,8 +780,13 @@ export default function App() {
           {(currentTab === 'home' || currentTab === 'dashboard') && (
             <DashboardView
               profile={profile}
+              transactions={transactions}
+              invoices={invoices}
               onNavigate={handleNavigate}
               onOpenAI={handleOpenAI}
+              onOpenAddTransaction={() => setShowAddTransactionModal(true)}
+              onOpenCreateInvoice={() => setShowCreateInvoiceModal(true)}
+              onOpenUploadStatement={() => setShowUploadDocModal(true)}
             />
           )}
 
@@ -535,6 +821,8 @@ export default function App() {
           {currentTab === 'tax' && (
             <TaxView
               profile={profile}
+              transactions={transactions}
+              invoices={invoices}
               onNavigate={handleNavigate}
               onOpenAI={handleOpenAI}
             />
@@ -592,6 +880,8 @@ export default function App() {
             <MoreWorkspaceView
               section={currentTab as any}
               profile={profile}
+              transactions={transactions}
+              invoices={invoices}
               onNavigate={handleNavigate}
               onOpenAI={handleOpenAI}
               onOpenAddTransaction={() => setShowAddTransactionModal(true)}
@@ -689,7 +979,13 @@ export default function App() {
       {/* AUTH MODAL FOR SWITCHING / CONNECTING ACCOUNTS */}
       <AuthModal
         isOpen={showWorkspaceAuthModal}
-        onClose={() => setShowWorkspaceAuthModal(false)}
+        initialMode={authModalMode}
+        onClose={() => {
+          setShowWorkspaceAuthModal(false);
+          if (viewMode === 'public_landing') {
+            window.location.hash = '#/landing';
+          }
+        }}
         onSuccess={handleAuthSuccess}
       />
     </div>

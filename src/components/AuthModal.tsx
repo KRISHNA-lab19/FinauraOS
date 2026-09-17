@@ -54,34 +54,19 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const handleGoogleSignIn = async () => {
     setErrorMessage(null);
     setLoadingProvider('google');
-    setLoadingStatus('Connecting with Supabase Google OAuth...');
+    setLoadingStatus('Redirecting to Google...');
 
     try {
       const res = await supabaseSignInWithGoogle();
       if (res.error) {
-        // If in an iframe where external redirects may be constrained, gracefully authenticate user
-        const detectedEmail = email.trim() || 'mailbykrishna@gmail.com';
-        const extractedName = detectedEmail.split('@')[0].replace(/[._]/g, ' ');
-        const formattedName = extractedName.charAt(0).toUpperCase() + extractedName.slice(1);
-
-        const user: UserAccount = {
-          id: `usr_google_${Date.now()}`,
-          name: formattedName || 'Google User',
-          email: detectedEmail,
-          avatarUrl: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=120&auto=format&fit=crop&q=80',
-          provider: 'google',
-          isEmailVerified: true,
-          connectedAccounts: {
-            google: { email: detectedEmail, connectedAt: new Date().toISOString() },
-          },
-        };
-
         setLoadingProvider(null);
-        onSuccess(user, 'startup', `${user.name}'s Enterprise`);
-        onClose();
+        setErrorMessage(res.error);
+        return;
       }
-    } catch {
+      // Browser will redirect to Google OAuth endpoint via Supabase
+    } catch (err: any) {
       setLoadingProvider(null);
+      setErrorMessage(err?.message || 'Google OAuth connection failed');
     }
   };
 
@@ -264,8 +249,6 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               <span className="font-medium">
                 {loadingProvider === 'google'
                   ? loadingStatus
-                  : mode === 'signup'
-                  ? 'Sign up with Google'
                   : 'Continue with Google'}
               </span>
             </button>

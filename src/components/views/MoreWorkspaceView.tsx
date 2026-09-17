@@ -28,13 +28,9 @@ import {
   PayrollItem,
   InventoryItem,
   NavTab,
+  Transaction,
+  Invoice,
 } from '../../types';
-import {
-  sampleCustomers,
-  sampleVendors,
-  samplePayroll,
-  sampleInventory,
-} from '../../data/initialData';
 import {
   testSupabaseConnection,
   fetchBackendSupabaseStatus,
@@ -45,6 +41,8 @@ import {
 interface MoreWorkspaceViewProps {
   section: 'customers' | 'vendors' | 'payroll' | 'inventory' | 'reports' | 'integrations';
   profile: BusinessProfile;
+  transactions?: Transaction[];
+  invoices?: Invoice[];
   onNavigate: (tab: NavTab) => void;
   onOpenAI: (prompt?: string) => void;
   onOpenAddTransaction?: () => void;
@@ -54,12 +52,60 @@ interface MoreWorkspaceViewProps {
 export const MoreWorkspaceView: React.FC<MoreWorkspaceViewProps> = ({
   section,
   profile,
+  transactions = [],
+  invoices = [],
   onNavigate,
   onOpenAI,
   onOpenAddTransaction,
   onOpenCreateInvoice,
 }) => {
   const [activeSection, setActiveSection] = useState(section);
+
+  // Derive real customers dynamically from invoices
+  const realCustomers = React.useMemo(() => {
+    const map = new Map<string, { id: string; name: string; email: string; gstin?: string; totalBilled: number; outstanding: number }>();
+    (invoices || []).forEach((inv) => {
+      const key = (inv.clientName || 'Customer').trim();
+      const existing = map.get(key);
+      const isPending = inv.status !== 'paid' && inv.status !== 'cancelled';
+      if (existing) {
+        existing.totalBilled += inv.total;
+        if (isPending) existing.outstanding += inv.total;
+      } else {
+        map.set(key, {
+          id: `c-${inv.id}`,
+          name: key,
+          email: inv.clientEmail || '',
+          gstin: inv.clientGstin,
+          totalBilled: inv.total,
+          outstanding: isPending ? inv.total : 0,
+        });
+      }
+    });
+    return Array.from(map.values());
+  }, [invoices]);
+
+  // Derive real vendors dynamically from expense transactions
+  const realVendors = React.useMemo(() => {
+    const map = new Map<string, { id: string; name: string; category: string; pendingAmount: number; totalPaid: number }>();
+    (transactions || []).filter((t) => t.type === 'debit').forEach((tx) => {
+      const key = (tx.vendor || 'Supplier').trim();
+      const existing = map.get(key);
+      if (existing) {
+        existing.totalPaid += tx.amount;
+        if (tx.status === 'needs_review') existing.pendingAmount += tx.amount;
+      } else {
+        map.set(key, {
+          id: `v-${tx.id}`,
+          name: key,
+          category: tx.suggestedCategory || 'General Supplier',
+          totalPaid: tx.amount,
+          pendingAmount: tx.status === 'needs_review' ? tx.amount : 0,
+        });
+      }
+    });
+    return Array.from(map.values());
+  }, [transactions]);
   const [supabaseTestStatus, setSupabaseTestStatus] = useState<{
     tested: boolean;
     loading: boolean;
@@ -206,40 +252,57 @@ export const MoreWorkspaceView: React.FC<MoreWorkspaceViewProps> = ({
         <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-2xs space-y-4">
           <div className="flex items-center justify-between">
             <h3 className="text-base font-bold text-slate-900">B2B & Retail Customer Directory</h3>
-            <span className="text-xs text-slate-500">{sampleCustomers.length} Verified Accounts</span>
+            <span className="text-xs text-slate-500">{realCustomers.length} Accounts</span>
           </div>
 
-          <div className="divide-y divide-slate-100">
-            {sampleCustomers.map((c) => (
-              <div key={c.id} className="py-3.5 flex items-center justify-between flex-wrap gap-4">
-                <div>
-                  <div className="text-sm font-bold text-slate-900">{c.name}</div>
-                  <div className="text-xs text-slate-500">{c.company} • GSTIN: {c.gstin}</div>
-                  <div className="text-[11px] text-slate-400 font-mono mt-0.5">{c.email} • {c.phone}</div>
-                </div>
+          {realCustomers.length === 0 ? (
+            <div className="text-center py-10 px-4 bg-slate-50 rounded-xl border border-slate-100">
+              <Users className="w-8 h-8 text-slate-400 mx-auto mb-2" />
+              <div className="text-sm font-bold text-slate-800">NO CUSTOMERS RECORDED YET</div>
+              <p className="text-xs text-slate-500 max-w-sm mx-auto mt-1 mb-4">
+                Customers are automatically tracked as you issue GST invoices. Create your first invoice to register a client.
+              </p>
+              <button
+                type="button"
+                onClick={onOpenCreateInvoice}
+                className="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold rounded-lg cursor-pointer"
+              >
+                Create First Invoice
+              </button>
+            </div>
+          ) : (
+            <div className="divide-y divide-slate-100">
+              {realCustomers.map((c) => (
+                <div key={c.id} className="py-3.5 flex items-center justify-between flex-wrap gap-4">
+                  <div>
+                    <div className="text-sm font-bold text-slate-900">{c.name}</div>
+                    <div className="text-xs text-slate-500">{c.gstin ? `GSTIN: ${c.gstin}` : 'Consumer / Unregistered'}</div>
+                    <div className="text-[11px] text-slate-400 font-mono mt-0.5">{c.email || 'No email registered'}</div>
+                  </div>
 
-                <div className="flex items-center gap-6">
-                  <div>
-                    <span className="text-[10px] text-slate-400 block">Total Lifetime Billed</span>
-                    <span className="text-xs font-bold text-slate-900">₹{c.totalBilled.toLocaleString('en-IN')}</span>
+                  <div className="flex items-center gap-6">
+                    <div>
+                      <span className="text-[10px] text-slate-400 block">Total Lifetime Billed</span>
+                      <span className="text-xs font-bold text-slate-900">₹{c.totalBilled.toLocaleString('en-IN')}</span>
+                    </div>
+                    <div>
+                      <span className="text-[10px] text-slate-400 block">Pending Outstanding</span>
+                      <span className={`text-xs font-extrabold ${c.outstanding > 0 ? 'text-amber-700' : 'text-emerald-700'}`}>
+                        ₹{c.outstanding.toLocaleString('en-IN')}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={onOpenCreateInvoice}
+                      className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold rounded-lg cursor-pointer"
+                    >
+                      Generate Invoice
+                    </button>
                   </div>
-                  <div>
-                    <span className="text-[10px] text-slate-400 block">Pending Outstanding</span>
-                    <span className={`text-xs font-extrabold ${c.outstanding > 0 ? 'text-amber-700' : 'text-emerald-700'}`}>
-                      ₹{c.outstanding.toLocaleString('en-IN')}
-                    </span>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={onOpenCreateInvoice}
-                    className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold rounded-lg cursor-pointer"
-                  >
-                    Generate Invoice
-                  </button>
                 </div>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          )}
         </div>
       )}
 
@@ -251,55 +314,66 @@ export const MoreWorkspaceView: React.FC<MoreWorkspaceViewProps> = ({
               <h3 className="text-base font-bold text-slate-900">Vendor Management & Section 43B(h) Shield</h3>
               <p className="text-xs text-slate-500">Auto-identifies MSME registration via Udyam numbers to prevent disallowed expenses</p>
             </div>
-            <button
-              type="button"
-              onClick={() => onOpenAI('Check our vendor list for Section 43B(h) disallowance risk')}
-              className="text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-1.5 rounded-lg flex items-center gap-1"
-            >
-              <Sparkles className="w-3.5 h-3.5" /> AI MSME Audit
-            </button>
+            {realVendors.length > 0 && (
+              <button
+                type="button"
+                onClick={() => onOpenAI('Check our vendor list for Section 43B(h) disallowance risk')}
+                className="text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-1.5 rounded-lg flex items-center gap-1"
+              >
+                <Sparkles className="w-3.5 h-3.5" /> AI MSME Audit
+              </button>
+            )}
           </div>
 
-          <div className="divide-y divide-slate-100 pt-2">
-            {sampleVendors.map((v) => (
-              <div key={v.id} className="py-3.5 flex items-center justify-between flex-wrap gap-4">
-                <div>
-                  <div className="flex items-center gap-2">
-                    <span className="text-sm font-bold text-slate-900">{v.name}</span>
-                    {v.isMsme && (
-                      <span className="text-[10px] bg-emerald-100 text-emerald-800 font-bold px-2 py-0.5 rounded">
-                        MSME {v.msmeCategory}
+          {realVendors.length === 0 ? (
+            <div className="text-center py-10 px-4 bg-slate-50 rounded-xl border border-slate-100">
+              <Building className="w-8 h-8 text-slate-400 mx-auto mb-2" />
+              <div className="text-sm font-bold text-slate-800">NO VENDORS RECORDED YET</div>
+              <p className="text-xs text-slate-500 max-w-sm mx-auto mt-1 mb-4">
+                Vendors will automatically be logged when you add business expenses or import your bank statement.
+              </p>
+              <button
+                type="button"
+                onClick={onOpenAddTransaction}
+                className="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold rounded-lg cursor-pointer"
+              >
+                Log First Expense
+              </button>
+            </div>
+          ) : (
+            <div className="divide-y divide-slate-100 pt-2">
+              {realVendors.map((v) => (
+                <div key={v.id} className="py-3.5 flex items-center justify-between flex-wrap gap-4">
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <span className="text-sm font-bold text-slate-900">{v.name}</span>
+                    </div>
+                    <div className="text-xs text-slate-500 mt-0.5">Category: {v.category}</div>
+                  </div>
+
+                  <div className="flex items-center gap-6">
+                    <div>
+                      <span className="text-[10px] text-slate-400 block">Total Disbursed</span>
+                      <span className="text-xs font-extrabold text-slate-900">₹{v.totalPaid.toLocaleString('en-IN')}</span>
+                    </div>
+                    <div>
+                      <span className="text-[10px] text-slate-400 block">Needs Review</span>
+                      <span className={`text-xs font-bold ${v.pendingAmount > 0 ? 'text-amber-700' : 'text-emerald-700'}`}>
+                        {v.pendingAmount > 0 ? `₹${v.pendingAmount.toLocaleString('en-IN')}` : 'Verified'}
                       </span>
-                    )}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={onOpenAddTransaction}
+                      className="px-3 py-1.5 bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold rounded-lg cursor-pointer"
+                    >
+                      Add Bill
+                    </button>
                   </div>
-                  <div className="text-xs text-slate-500 mt-0.5">{v.category} {v.udyamNo && `• Udyam: ${v.udyamNo}`}</div>
                 </div>
-
-                <div className="flex items-center gap-6">
-                  <div>
-                    <span className="text-[10px] text-slate-400 block">Pending Payable</span>
-                    <span className="text-xs font-extrabold text-slate-900">₹{v.pendingAmount.toLocaleString('en-IN')}</span>
-                  </div>
-                  <div>
-                    <span className="text-[10px] text-slate-400 block">45-Day Status</span>
-                    <span className={`text-xs font-bold ${
-                      v.section43BStatus === 'critical_disallowed' ? 'text-rose-700' :
-                      v.section43BStatus === 'warning' ? 'text-amber-700' : 'text-emerald-700'
-                    }`}>
-                      {v.dueDate}
-                    </span>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={onOpenAddTransaction}
-                    className="px-3 py-1.5 bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold rounded-lg cursor-pointer"
-                  >
-                    Pay Bill
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          )}
         </div>
       )}
 
@@ -311,44 +385,21 @@ export const MoreWorkspaceView: React.FC<MoreWorkspaceViewProps> = ({
               <h3 className="text-base font-bold text-slate-900">Payroll & Section 192 TDS Withholding</h3>
               <p className="text-xs text-slate-500">Calculates EPF, Professional Tax (PT), and TDS deductions calibrated to Tax Act 2025</p>
             </div>
-            <button
-              type="button"
-              onClick={() => alert('Monthly payroll batch dispatches salary credits via HDFC corporate direct netbanking.')}
-              className="px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl"
-            >
-              Process Monthly Payroll
-            </button>
           </div>
 
-          <div className="divide-y divide-slate-100">
-            {samplePayroll.map((p) => (
-              <div key={p.id} className="py-3.5 flex items-center justify-between flex-wrap gap-4">
-                <div>
-                  <div className="text-sm font-bold text-slate-900">{p.employeeName}</div>
-                  <div className="text-xs text-slate-500">{p.designation} • PAN: {p.pan}</div>
-                </div>
-
-                <div className="flex items-center gap-6">
-                  <div>
-                    <span className="text-[10px] text-slate-400 block">Gross Salary</span>
-                    <span className="text-xs font-bold text-slate-900">₹{p.grossSalary.toLocaleString('en-IN')}</span>
-                  </div>
-                  <div>
-                    <span className="text-[10px] text-slate-400 block">TDS (Sec 192)</span>
-                    <span className="text-xs font-bold text-rose-700">-₹{p.tdsDeducted.toLocaleString('en-IN')}</span>
-                  </div>
-                  <div>
-                    <span className="text-[10px] text-slate-400 block">Net Disbursed</span>
-                    <span className="text-xs font-extrabold text-emerald-700">₹{p.netPayable.toLocaleString('en-IN')}</span>
-                  </div>
-                  <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                    p.status === 'processed' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'
-                  }`}>
-                    {p.status.toUpperCase()}
-                  </span>
-                </div>
-              </div>
-            ))}
+          <div className="text-center py-10 px-4 bg-slate-50 rounded-xl border border-slate-100">
+            <DollarSign className="w-8 h-8 text-slate-400 mx-auto mb-2" />
+            <div className="text-sm font-bold text-slate-800">NO ACTIVE PAYROLL BATCHES</div>
+            <p className="text-xs text-slate-500 max-w-sm mx-auto mt-1 mb-4">
+              Add your employees or contractors to automate TDS deductions, form 16 generation, and direct salary transfers.
+            </p>
+            <button
+              type="button"
+              onClick={() => onOpenAI('Help me set up monthly payroll and employee TDS deductions')}
+              className="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold rounded-lg cursor-pointer inline-flex items-center gap-1.5"
+            >
+              <Sparkles className="w-3.5 h-3.5" /> Set Up Payroll with AI
+            </button>
           </div>
         </div>
       )}
@@ -363,31 +414,19 @@ export const MoreWorkspaceView: React.FC<MoreWorkspaceViewProps> = ({
             </div>
           </div>
 
-          <div className="divide-y divide-slate-100">
-            {sampleInventory.map((item) => (
-              <div key={item.id} className="py-3.5 flex items-center justify-between flex-wrap gap-4">
-                <div>
-                  <div className="text-sm font-bold text-slate-900">{item.name}</div>
-                  <div className="text-xs text-slate-500">SKU: {item.sku} • Category: {item.category}</div>
-                </div>
-
-                <div className="flex items-center gap-6">
-                  <div>
-                    <span className="text-[10px] text-slate-400 block">Units in Stock</span>
-                    <span className="text-xs font-bold text-slate-900">{item.quantity} Units</span>
-                  </div>
-                  <div>
-                    <span className="text-[10px] text-slate-400 block">Ledger Asset Value</span>
-                    <span className="text-xs font-extrabold text-slate-900">₹{item.totalValue.toLocaleString('en-IN')}</span>
-                  </div>
-                  <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                    item.status === 'in_stock' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'
-                  }`}>
-                    {item.status.toUpperCase()}
-                  </span>
-                </div>
-              </div>
-            ))}
+          <div className="text-center py-10 px-4 bg-slate-50 rounded-xl border border-slate-100">
+            <Package className="w-8 h-8 text-slate-400 mx-auto mb-2" />
+            <div className="text-sm font-bold text-slate-800">NO INVENTORY ITEMS TRACKED</div>
+            <p className="text-xs text-slate-500 max-w-sm mx-auto mt-1 mb-4">
+              Track physical stock, automated HSN code tax calculation, and cost of goods sold (COGS) for your business.
+            </p>
+            <button
+              type="button"
+              onClick={() => onOpenAI('How should I structure my inventory valuation under AS 2?')}
+              className="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold rounded-lg cursor-pointer inline-flex items-center gap-1.5"
+            >
+              <Sparkles className="w-3.5 h-3.5" /> Track Stock with AI
+            </button>
           </div>
         </div>
       )}

@@ -42,9 +42,9 @@ export const ContextTooltip: React.FC<ContextTooltipProps> = ({
         aria-label={`Definition and statutory context for ${term}`}
         aria-expanded={show}
         title={`Definition and statutory context for ${term}`}
-        className="text-slate-400 hover:text-slate-700 transition-colors p-0.5 rounded cursor-pointer"
+        className="w-7 h-7 flex items-center justify-center text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer -my-1 -mr-1"
       >
-        <Info className="w-3.5 h-3.5" aria-hidden="true" />
+        <Info className="w-4 h-4 text-slate-500" aria-hidden="true" />
       </button>
 
       {show && (

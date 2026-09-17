@@ -63,6 +63,12 @@ export const ComplianceView: React.FC<ComplianceViewProps> = ({
     return matchesFilter && matchesSearch && matchesRelevant;
   });
 
+  const urgentActions = (actions || []).filter((a) => a.urgency === 'urgent').length;
+  const pendingActions = (actions || []).length;
+  const complianceScore = actions.length === 0 ? 100 : Math.max(60, 100 - (urgentActions * 12) - (pendingActions * 4));
+
+  const topAction = actions.length > 0 ? actions[0] : null;
+
   return (
     <div className="space-y-6 max-w-5xl mx-auto pb-12">
       {/* Header */}
@@ -79,18 +85,33 @@ export const ComplianceView: React.FC<ComplianceViewProps> = ({
       </div>
 
       {/* 09. NEXT BEST ACTION */}
-      <NextBestAction
-        category="COMPLIANCE PRIORITY"
-        title="Approve GSTR-3B Input Tax Credit Offset (5 Days Left)"
-        subtitle="CBIC rules require reconciling unuploaded vendor invoices before monthly 20th cutoff."
-        urgency="urgent"
-        whyAmISeeingThis="Based on your registered GSTIN status in Karnataka and monthly billing cycle."
-        whatShouldIDo="Review your 3 unconfirmed purchase items in Accounting to ensure ₹18,400 tax credits are unlocked."
-        whatHappensNext="Your CA will execute the final filing on the GSTN portal with zero late fees."
-        actionLabel="REVIEW 3 ITEMS"
-        onAction={() => onNavigate('accounting')}
-        onAskCA={() => onNavigate('ca_services')}
-      />
+      {topAction ? (
+        <NextBestAction
+          category="COMPLIANCE PRIORITY"
+          title={topAction.title}
+          subtitle={topAction.description}
+          urgency={topAction.urgency || 'important'}
+          whyAmISeeingThis={topAction.whyAmISeeingThis || 'Mandated statutory filing for registered Indian businesses.'}
+          whatShouldIDo={topAction.whatShouldIDo || 'Review requirement and confirm filing execution with your CA.'}
+          whatHappensNext={topAction.whatHappensNext || 'Finaura verifies proof of compliance to maintain 100% standing.'}
+          actionLabel="EXECUTE ACTION"
+          onAction={() => setSelectedAction(topAction)}
+          onAskCA={() => onNavigate('ca_services')}
+        />
+      ) : (
+        <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-2xl flex items-center justify-between text-xs text-emerald-900">
+          <div className="flex items-center gap-2">
+            <CheckCircle2 className="w-5 h-5 text-emerald-600" />
+            <span className="font-semibold">All statutory filings and compliances are up to date!</span>
+          </div>
+          <button
+            onClick={() => onNavigate('dashboard')}
+            className="text-xs font-bold text-emerald-800 underline cursor-pointer"
+          >
+            Dashboard
+          </button>
+        </div>
+      )}
 
       {/* Compliance Health Score & Deadlines Banner */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -101,20 +122,25 @@ export const ComplianceView: React.FC<ComplianceViewProps> = ({
               <ShieldCheck className="w-4 h-4 text-emerald-600" />
             </div>
             <div className="flex items-baseline gap-2">
-              <span className="text-3xl font-black text-slate-900 font-geist">87</span>
+              <span className="text-3xl font-black text-slate-900 font-geist">{complianceScore}</span>
               <span className="text-sm text-slate-500">/ 100</span>
             </div>
             <div className="w-full bg-slate-100 h-2 rounded-full overflow-hidden mt-3">
-              <div className="bg-emerald-600 h-full rounded-full" style={{ width: '87%' }}></div>
+              <div
+                className="bg-emerald-600 h-full rounded-full transition-all duration-500"
+                style={{ width: `${complianceScore}%` }}
+              ></div>
             </div>
           </div>
           <p className="text-xs text-emerald-700 font-medium mt-3 flex items-center gap-1">
             <CheckCircle2 className="w-3.5 h-3.5" />
-            Looking healthy. 2 minor filings pending.
+            {actions.length === 0
+              ? 'All statutory requirements clear.'
+              : `${actions.length} action(s) require your attention.`}
           </p>
         </div>
 
-        {/* Deadline Alert Card from prompt */}
+        {/* Deadline Alert Card */}
         <div className="md:col-span-2 bg-red-50/60 border border-red-200 rounded-2xl p-5 shadow-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
           <div className="space-y-1">
             <div className="flex items-center gap-2">
@@ -124,67 +150,75 @@ export const ComplianceView: React.FC<ComplianceViewProps> = ({
               </span>
             </div>
             <h3 className="text-base font-bold text-slate-900">
-              Annual Return Filing: Form AOC-4 Extended to Nov 15
+              Statutory Filing Calendar Synchronized
             </h3>
             <p className="text-xs text-slate-600 leading-relaxed">
-              The MCA extended the statutory window for FY23-24 financial statements. Your compliance calendar was automatically updated.
+              MCA, CBIC (GST), and CBDT (Income Tax) deadline tracking is live. Your compliance calendar automatically updates when notifications are gazetted.
             </p>
             <div className="text-[11px] text-slate-500 flex items-center gap-1 pt-1">
-              <span>Source: Ministry of Corporate Affairs (Circular 12/2024)</span>
+              <span>Source: Ministry of Corporate Affairs &amp; GSTN</span>
             </div>
           </div>
 
           <button
             onClick={() => onNavigate('ca_services')}
-            className="bg-white hover:bg-slate-50 text-slate-900 border border-slate-300 text-xs font-semibold px-4 py-2 rounded-xl shrink-0 transition-colors shadow-sm"
+            className="bg-white hover:bg-slate-50 text-slate-900 border border-slate-300 text-xs font-semibold px-4 py-2 rounded-xl shrink-0 transition-colors shadow-sm cursor-pointer"
           >
-            Acknowledge
+            Consult CA
           </button>
         </div>
       </div>
 
-      {/* 14. YOU HAVE 3 ACTIONS SECTION */}
+      {/* REQUIRED ACTIONS SECTION */}
       <div className="bg-white rounded-2xl p-5 md:p-6 border border-slate-200 shadow-sm space-y-4">
         <div className="flex items-center justify-between">
           <div>
             <h2 className="text-base md:text-lg font-black text-slate-900 font-geist">
-              YOU HAVE 3 REQUIRED ACTIONS
+              {actions.length === 0 ? 'NO PENDING ACTIONS' : `YOU HAVE ${actions.length} REQUIRED ACTION${actions.length > 1 ? 'S' : ''}`}
             </h2>
             <p className="text-xs text-slate-500 mt-0.5">
-              Why these appear: Based on your Pvt Ltd corporate profile and active GST registration.
+              Filtered for your registered corporate structure and current financial year.
             </p>
           </div>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-          {actions.map((act) => (
-            <div
-              key={act.id}
-              onClick={() => setSelectedAction(act)}
-              className="p-4 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 transition-all cursor-pointer flex flex-col justify-between space-y-3 group"
-            >
-              <div>
-                <div className="flex items-center justify-between text-xs mb-2">
-                  <span className="font-bold text-[10px] bg-slate-200 text-slate-800 px-2 py-0.5 rounded-full uppercase">
-                    {act.category}
-                  </span>
-                  <span className="font-semibold text-xs text-red-600">
-                    {act.daysLeft} days left
-                  </span>
+        {actions.length === 0 ? (
+          <div className="p-8 text-center bg-slate-50 rounded-xl border border-slate-200 text-slate-500 text-xs">
+            <CheckCircle2 className="w-8 h-8 text-emerald-600 mx-auto mb-2" />
+            <p className="font-semibold text-slate-800">No overdue compliance actions.</p>
+            <p className="mt-1 text-slate-500">All regular monthly filings are in order.</p>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+            {actions.map((act) => (
+              <div
+                key={act.id}
+                onClick={() => setSelectedAction(act)}
+                className="p-4 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 transition-all cursor-pointer flex flex-col justify-between space-y-3 group"
+              >
+                <div>
+                  <div className="flex items-center justify-between text-xs mb-2">
+                    <span className="font-bold text-[10px] bg-slate-200 text-slate-800 px-2 py-0.5 rounded-full uppercase">
+                      {act.category}
+                    </span>
+                    <span className="font-semibold text-xs text-red-600">
+                      {act.daysLeft} days left
+                    </span>
+                  </div>
+                  <h3 className="text-sm font-bold text-slate-900 group-hover:text-slate-600 transition-colors">
+                    {act.title}
+                  </h3>
+                  <p className="text-xs text-slate-600 mt-1 line-clamp-2">{act.description}</p>
                 </div>
-                <h3 className="text-sm font-bold text-slate-900 group-hover:text-slate-600 transition-colors">
-                  {act.title}
-                </h3>
-                <p className="text-xs text-slate-600 mt-1 line-clamp-2">{act.description}</p>
-              </div>
 
-              <div className="pt-2 border-t border-slate-200 flex items-center justify-between text-xs text-slate-800 font-semibold">
-                <span>Inspect Details</span>
-                <ChevronRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
+                <div className="pt-2 border-t border-slate-200 flex items-center justify-between text-xs text-slate-800 font-semibold">
+                  <span>Inspect Details</span>
+                  <ChevronRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
+                </div>
               </div>
-            </div>
-          ))}
-        </div>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* 15. GOVERNMENT-REFERENCED UPDATE GUIDANCE FEED */}

@@ -36,7 +36,9 @@ export const AccountingView: React.FC<AccountingViewProps> = ({
   const [viewMode, setViewMode] = useState<'guided_card' | 'table'>('guided_card');
   
   // Pending review transactions
-  const pendingTransactions = transactions.filter((t) => t.status === 'needs_review');
+  const pendingTransactions = transactions.filter(
+    (t) => t.status === 'needs_review' || t.status === 'pending_review'
+  );
   const reviewedTransactions = transactions.filter((t) => t.status === 'approved');
   
   const [currentIndex, setCurrentIndex] = useState(0);
@@ -128,23 +130,27 @@ export const AccountingView: React.FC<AccountingViewProps> = ({
         </div>
       </div>
 
-      {/* 22. PROGRESS INDICATORS & STATS */}
+      {/* PROGRESS INDICATORS & STATS */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
         <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
           <span className="text-xs text-slate-500 font-medium block mb-1">Total Transactions Found</span>
-          <div className="text-2xl font-black text-slate-900 font-geist">84</div>
-          <span className="text-[11px] text-slate-500 mt-1 block">From Q1 Bank Statements</span>
+          <div className="text-2xl font-black text-slate-900 font-geist">{transactions.length}</div>
+          <span className="text-[11px] text-slate-500 mt-1 block">
+            {transactions.length > 0 ? 'Recorded ledger entries' : 'No statements uploaded yet'}
+          </span>
         </div>
 
         <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
           <span className="text-xs text-slate-700 font-medium block mb-1">Confidently Categorized</span>
           <div className="text-2xl font-black text-slate-900 font-geist">
-            {76 + (8 - pendingTransactions.length)} / 84
+            {reviewedTransactions.length} / {transactions.length}
           </div>
           <div className="w-full bg-slate-100 h-1.5 rounded-full overflow-hidden mt-1.5">
             <div
               className="bg-slate-900 h-full rounded-full transition-all duration-300"
-              style={{ width: `${((84 - pendingTransactions.length) / 84) * 100}%` }}
+              style={{
+                width: `${transactions.length > 0 ? (reviewedTransactions.length / transactions.length) * 100 : 100}%`,
+              }}
             ></div>
           </div>
         </div>
@@ -155,7 +161,11 @@ export const AccountingView: React.FC<AccountingViewProps> = ({
             {pendingTransactions.length} items
           </div>
           <span className="text-[11px] text-slate-500 mt-1 block">
-            {pendingTransactions.length === 0 ? 'All caught up! 🎉' : 'Takes ~45 seconds'}
+            {transactions.length === 0
+              ? 'No ledger items to review'
+              : pendingTransactions.length === 0
+              ? 'All caught up! 🎉'
+              : 'Takes ~45 seconds'}
           </span>
         </div>
       </div>
@@ -307,22 +317,44 @@ export const AccountingView: React.FC<AccountingViewProps> = ({
                 </div>
               )}
             </div>
+          ) : transactions.length === 0 ? (
+            /* ZERO TRANSACTIONS STATE */
+            <div className="bg-white rounded-2xl p-8 md:p-12 text-center border border-slate-200 shadow-sm space-y-4">
+              <div className="w-14 h-14 bg-slate-100 text-slate-700 rounded-full flex items-center justify-center mx-auto border border-slate-200">
+                <CreditCard className="w-7 h-7" />
+              </div>
+              <h3 className="text-xl font-bold text-slate-900 font-geist">
+                NO TRANSACTIONS IMPORTED YET
+              </h3>
+              <p className="text-xs md:text-sm text-slate-600 max-w-md mx-auto">
+                Upload your bank statement (CSV/PDF) or record manual transactions to activate AI auto-categorization and guided ledger review.
+              </p>
+              <div className="pt-2">
+                <button
+                  onClick={() => onNavigate && onNavigate('dashboard')}
+                  className="bg-slate-900 text-white hover:bg-slate-800 text-xs font-semibold py-3 px-6 rounded-xl inline-flex items-center gap-2 shadow-sm transition-all cursor-pointer"
+                >
+                  <span>RETURN TO DASHBOARD</span>
+                  <ArrowRight className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
           ) : (
             /* ALL CAUGHT UP STATE */
             <div className="bg-white rounded-2xl p-8 md:p-12 text-center border border-slate-200 shadow-sm space-y-4">
-              <div className="w-14 h-14 bg-slate-100 text-slate-900 rounded-full flex items-center justify-center mx-auto border border-slate-200">
+              <div className="w-14 h-14 bg-emerald-50 text-emerald-700 rounded-full flex items-center justify-center mx-auto border border-emerald-200">
                 <CheckCircle2 className="w-8 h-8" />
               </div>
               <h3 className="text-xl font-bold text-slate-900 font-geist">
-                ALL 84 TRANSACTIONS RECONCILED!
+                ALL {transactions.length} TRANSACTIONS RECONCILED!
               </h3>
               <p className="text-xs md:text-sm text-slate-600 max-w-md mx-auto">
-                Your general ledger is up to date and Input Tax Credit has been pre-computed for GSTR-3B.
+                Your general ledger is up to date and categorized for statutory tax and filing readiness.
               </p>
               <div className="pt-2">
                 <button
                   onClick={() => onNavigate && onNavigate('compliance')}
-                  className="bg-slate-900 text-white hover:bg-slate-800 text-xs font-semibold py-3 px-6 rounded-xl inline-flex items-center gap-2 shadow-sm transition-all"
+                  className="bg-slate-900 text-white hover:bg-slate-800 text-xs font-semibold py-3 px-6 rounded-xl inline-flex items-center gap-2 shadow-sm transition-all cursor-pointer"
                 >
                   <span>PROCEED TO COMPLIANCE HQ</span>
                   <ArrowRight className="w-4 h-4" />

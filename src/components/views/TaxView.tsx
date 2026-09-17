@@ -18,24 +18,51 @@ import { ContextTooltip } from '../ContextTooltip';
 
 interface TaxViewProps {
   profile: BusinessProfile;
+  transactions?: import('../../types').Transaction[];
+  invoices?: import('../../types').Invoice[];
   onNavigate: (tab: NavTab) => void;
   onOpenAI: (prompt?: string) => void;
 }
 
-export const TaxView: React.FC<TaxViewProps> = ({ profile, onNavigate, onOpenAI }) => {
+export const TaxView: React.FC<TaxViewProps> = ({ profile, transactions = [], invoices = [], onNavigate, onOpenAI }) => {
   const [activeStep, setActiveStep] = useState<number>(3);
-  const [annualRevenue, setAnnualRevenue] = useState(8640000); // 86.4 Lakhs
-  const [estimatedExpense, setEstimatedExpense] = useState(3820000); // 38.2 Lakhs
 
-  const taxableProfit = annualRevenue - estimatedExpense;
+  // Compute actual recorded numbers
+  const recordedRevenue = (transactions || [])
+    .filter((t) => t.type === 'credit' && t.status === 'approved')
+    .reduce((sum, t) => sum + (t.amount || 0), 0) +
+    (invoices || [])
+    .filter((inv) => inv.status === 'paid')
+    .reduce((sum, inv) => sum + (inv.total || 0), 0);
+
+  const recordedExpense = (transactions || [])
+    .filter((t) => t.type === 'debit' && t.status === 'approved')
+    .reduce((sum, t) => sum + (t.amount || 0), 0);
+
+  // Default projection to annualized recorded or 0
+  const [annualRevenue, setAnnualRevenue] = useState(
+    recordedRevenue > 0 ? recordedRevenue * 12 : 0
+  );
+  const [estimatedExpense, setEstimatedExpense] = useState(
+    recordedExpense > 0 ? recordedExpense * 12 : 0
+  );
+
+  const taxableProfit = Math.max(0, annualRevenue - estimatedExpense);
   // Corporate 22% or presumptive 44ADA (50% profit @ slab)
   const corporateTaxEstimate = Math.round(taxableProfit * 0.2517); // 22% + 10% surcharge + 4% cess = 25.17%
   const advanceTaxQ2Due = Math.round(corporateTaxEstimate * 0.45); // 45% cumulative due by Sep 15
 
   const steps = [
-    { step: 1, title: 'Your Profile', desc: `${profile?.businessName || 'My Business'} (${(profile?.businessType || 'pvt_ltd').toUpperCase()})`, status: 'completed' },
-    { step: 2, title: 'Financial Information', desc: 'Revenue: ₹8.64L/mo, Expenses: ₹3.82L/mo synced', status: 'completed' },
-    { step: 3, title: 'Required Documents', desc: 'Bank statement & GSTR-3B filings pending audit', status: 'active' },
+    { step: 1, title: 'Your Profile', desc: `${profile?.businessName || 'My Business'} (${(profile?.businessType || 'proprietorship').toUpperCase()})`, status: 'completed' },
+    {
+      step: 2,
+      title: 'Financial Information',
+      desc: recordedRevenue > 0 || recordedExpense > 0
+        ? `Revenue: ₹${recordedRevenue.toLocaleString('en-IN')}, Expenses: ₹${recordedExpense.toLocaleString('en-IN')} recorded`
+        : 'Connect bank statement or enter ledger transactions',
+      status: recordedRevenue > 0 ? 'completed' : 'active',
+    },
+    { step: 3, title: 'Required Documents', desc: 'Bank statement & GSTR-3B filings audit', status: 'pending' },
     { step: 4, title: 'Review Tax Buffers', desc: 'Advance Tax Q2 instalment calculation', status: 'pending' },
     { step: 5, title: 'Professional CA Support', desc: 'Assign to CA for filing & DSC signing', status: 'pending' },
   ];
@@ -61,10 +88,14 @@ export const TaxView: React.FC<TaxViewProps> = ({ profile, onNavigate, onOpenAI 
         title="Verify Advance Tax Q2 Buffer (Due Sept 15)"
         subtitle="Businesses with estimated tax above ₹10,000 must deposit 45% cumulative tax by 15th September."
         urgency="important"
-        whyAmISeeingThis="Based on current annual run-rate profit of ₹48.2L, your Q2 advance tax estimate is ₹4.84L."
+        whyAmISeeingThis={
+          taxableProfit > 0
+            ? `Based on your projected annual profit of ₹${taxableProfit.toLocaleString('en-IN')}, your estimated Q2 advance tax buffer is ₹${advanceTaxQ2Due.toLocaleString('en-IN')}.`
+            : 'Estimate your annual turnover and operating expenses below to calculate exact advance tax requirements.'
+        }
         whatShouldIDo="Review your business deductions to lower net tax before sharing computation with your CA."
         whatHappensNext="Avoids 1% per month statutory interest penalty under Section 234C."
-        actionLabel="OPTIMIZE DEDUCTIONS"
+        actionLabel="CALCULATE BUFFER"
         onAction={() => setActiveStep(4)}
         onAskCA={() => onNavigate('ca_services')}
       />
