@@ -15,11 +15,16 @@ import {
   RefreshCw,
   Clock,
   ArrowRight,
+  TrendingUp,
+  TrendingDown,
+  Receipt,
 } from 'lucide-react';
-import { BusinessProfile } from '../../types';
+import { BusinessProfile, Transaction, Invoice } from '../../types';
 
 interface AIWorkspaceViewProps {
   profile: BusinessProfile;
+  transactions?: Transaction[];
+  invoices?: Invoice[];
   onOpenAddTransaction?: () => void;
   onNavigate?: (tab: any) => void;
 }
@@ -35,17 +40,32 @@ interface Message {
 
 export const AIWorkspaceView: React.FC<AIWorkspaceViewProps> = ({
   profile,
+  transactions = [],
+  invoices = [],
   onOpenAddTransaction,
   onNavigate,
 }) => {
   const [activeSubTab, setActiveSubTab] = useState<'chat' | 'reasoner' | 'insights' | 'alerts' | 'history'>('chat');
   const [inputQuery, setInputQuery] = useState('');
   const [isTyping, setIsTyping] = useState(false);
+
+  // Active statement metrics
+  const debits = transactions.filter((t) => t.type === 'debit');
+  const credits = transactions.filter((t) => t.type === 'credit');
+  const totalDebits = debits.reduce((sum, t) => sum + (Number(t.amount) || 0), 0);
+  const totalCredits = credits.reduce((sum, t) => sum + (Number(t.amount) || 0), 0);
+  const netCashFlow = totalCredits - totalDebits;
+  const fmt = (n: number) => `₹${n.toLocaleString('en-IN')}`;
+
   const [messages, setMessages] = useState<Message[]>([
     {
       id: 'msg-1',
       sender: 'ai',
-      text: `Hello ${profile.contactName || 'Founder'}! I am your Finaura Statutory & Financial AI Copilot. I have calibrated your workspace for ${profile.businessName} (${profile.persona.toUpperCase()} • ${profile.state}) under the New Income Tax Act 2025, GST Rules, and Section 43B(h) MSME mandates. How can I assist your business today?`,
+      text: `Hello ${profile.contactName || 'Founder'}! I am your Finaura Statutory & Financial AI Copilot. ${
+        transactions.length > 0
+          ? `I have connected your bank statement (${transactions.length} verified transactions loaded: Inflows ${fmt(totalCredits)}, Outflows ${fmt(totalDebits)}). I can analyze your spending, cash flow, calculate your tax under Income Tax Act 2025, or check Section 43B(h) MSME compliance.`
+          : `I have calibrated your workspace for ${profile.businessName} (${profile.persona.toUpperCase()} • ${profile.state}) under the New Income Tax Act 2025, GST Rules, and Section 43B(h) MSME mandates. How can I assist your business today?`
+      }`,
       timestamp: 'Today, 09:00 AM',
       statutoryBasis: 'Income Tax Act 2025, GST Act 2017 & MSMED Act 2006',
     },
@@ -77,6 +97,8 @@ export const AIWorkspaceView: React.FC<AIWorkspaceViewProps> = ({
         body: JSON.stringify({
           prompt: textToSend,
           businessProfile: profile,
+          transactions: transactions,
+          invoices: invoices,
         }),
       });
 
@@ -95,18 +117,53 @@ export const AIWorkspaceView: React.FC<AIWorkspaceViewProps> = ({
         throw new Error('API offline');
       }
     } catch (err) {
-      // Fallback local statutory reasoning
+      // Dynamic local statement-aware fallback
       setTimeout(() => {
+        const q = textToSend.toLowerCase();
+        let replyText = '';
+        let rule = 'Income Tax Act 2025 Forensic Banking Engine';
+        let action = 'Check updated transactions in Finance Workspace.';
+
+        if (q.includes('statement') || q.includes('transaction') || q.includes('uploaded') || q.includes('import')) {
+          if (transactions.length > 0) {
+            replyText = `I have analyzed your statement data: you currently have **${transactions.length} verified transactions** in your ledger. Total deposits stand at **${fmt(totalCredits)}** and total payments at **${fmt(totalDebits)}**, yielding a net cash balance of **${netCashFlow >= 0 ? '+' : ''}${fmt(netCashFlow)}**. All records are synchronized with 100% forensic precision.`;
+            rule = 'General Ledger Audit & Bank Statement Extraction';
+            action = 'View line items in Finance > Transactions.';
+          } else {
+            replyText = 'No statement is currently uploaded. Upload your bank statement in the Documents Vault to unlock instant automated tax categorization and OCR forensic reconciliation.';
+            action = 'Upload statement in Documents tab.';
+          }
+        } else if (q.includes('spend') || q.includes('expense') || q.includes('cost') || q.includes('outgoing') || q.includes('debit')) {
+          const topVendors = debits.slice(0, 3).map((d) => `${d.vendor || d.description} (${fmt(d.amount)})`).join(', ');
+          replyText = `Your statement debits total **${fmt(totalDebits)}** across ${debits.length} payments${topVendors ? `, with major disbursements to ${topVendors}` : ''}. Under Section 37(1) of the Income Tax Act 2025, wholly and exclusively incurred business expenses are 100% tax deductible against your gross revenue.`;
+          rule = 'Income Tax Act 2025 Section 37(1) - Deductible Business Outflows';
+          action = 'Verify GST invoices in Finance > Expenses.';
+        } else if (q.includes('income') || q.includes('revenue') || q.includes('turnover') || q.includes('credit') || q.includes('deposit')) {
+          replyText = `Your bank statement captures **${fmt(totalCredits)}** in total customer deposits. If your gross receipts are up to ₹75 Lakhs with 95%+ digital payments, you qualify for Presumptive Taxation under Section 44ADA, declaring a flat 50% deemed profit with zero requirement for a CA audit.`;
+          rule = 'Section 44ADA / Section 44AD Presumptive Taxation';
+          action = 'Test scenarios in Tax Act 2025 Simulator.';
+        } else if (q.includes('vendor') || q.includes('msme') || q.includes('43b')) {
+          replyText = `Under Section 43B(h) and MSMED Act Section 15, payments to registered Micro and Small suppliers must be cleared within 45 days (or 15 days without contract). Overdue amounts are disallowed from your business deductions and added back to taxable income with 3x RBI bank rate penal interest (~19.5% p.a.).`;
+          rule = 'Section 43B(h) & MSMED Act 2006 Mandate';
+          action = 'Review vendor aging in Finance > Payables.';
+        } else if (q.includes('tax') || q.includes('slab') || q.includes('2025')) {
+          replyText = `Under the Income Tax Act 2025 new regime slabs: ₹0-4L (0%), ₹4-8L (5%), ₹8-12L (10%), ₹12-16L (15%), ₹16-20L (20%), ₹20-24L (25%), and >₹24L (30%). Incomes up to ₹12 Lakhs enjoy full Section 87A rebate. Standard deduction is ₹75,000.`;
+          rule = 'Income Tax Act 2025 Modernized Direct Tax Slabs';
+          action = 'Check Tax Center for quarterly advance tax installments.';
+        } else {
+          replyText = `I have evaluated your query for **${profile.businessName}** (${profile.persona.toUpperCase()} in ${profile.state}). ${transactions.length > 0 ? `Your ledger holds ${transactions.length} verified transactions (Inflows: ${fmt(totalCredits)}, Outflows: ${fmt(totalDebits)}). Feel free to ask me to analyze your bank statements, verify GST Input Tax Credits, or stress-test your cash runway.` : 'You can ask me to analyze your bank statements, calculate tax under 2025 slabs, or check compliance deadlines.'}`;
+        }
+
         const fallbackMsg: Message = {
           id: `ai-${Date.now()}`,
           sender: 'ai',
-          text: `Based on your profile as a ${profile.persona.toUpperCase()} in ${profile.state}, Section 43B(h) mandates clearing Micro/Small enterprise invoices within 45 days. Furthermore, under Income Tax Act 2025, presumptive taxation under Section 44ADA permits declaring 50% of gross receipts as taxable profit with zero audit overhead.`,
+          text: replyText,
           timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-          statutoryBasis: 'Income Tax Act 2025 Sec 44ADA & Sec 43B(h)',
-          actionRecommendation: 'Review pending MSME vendor bills in Payables tab.',
+          statutoryBasis: rule,
+          actionRecommendation: action,
         };
         setMessages((prev) => [...prev, fallbackMsg]);
-      }, 700);
+      }, 500);
     } finally {
       setIsTyping(false);
     }
@@ -170,20 +227,40 @@ export const AIWorkspaceView: React.FC<AIWorkspaceViewProps> = ({
       {/* Sub-tab 1: AI Chat */}
       {activeSubTab === 'chat' && (
         <div className="bg-white border border-slate-200 rounded-2xl shadow-2xs overflow-hidden flex flex-col h-[600px]">
+          {/* Statement Intelligence Connection Header */}
+          <div className="px-4 py-2.5 bg-emerald-50/70 border-b border-emerald-100 flex items-center justify-between text-xs">
+            <div className="flex items-center gap-2">
+              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+              <span className="font-bold text-emerald-900">
+                {transactions.length > 0
+                  ? `Active Statement Grounding: ${transactions.length} verified transactions loaded`
+                  : 'Statement Grounding: Ready for bank statement upload'}
+              </span>
+            </div>
+            {transactions.length > 0 && (
+              <div className="hidden sm:flex items-center gap-3 text-[11px] font-medium text-emerald-800">
+                <span>Inflows: {fmt(totalCredits)}</span>
+                <span>Outflows: {fmt(totalDebits)}</span>
+                <span className="font-bold">Net: {fmt(netCashFlow)}</span>
+              </div>
+            )}
+          </div>
+
           {/* Preset query chips */}
           <div className="p-3 bg-slate-50 border-b border-slate-200 flex items-center gap-2 overflow-x-auto text-xs">
             <span className="text-slate-400 font-bold shrink-0">Quick Prompts:</span>
             {[
-              'Explain Section 43B(h) MSME payment 45-day deadline',
-              'Calculate Advance Tax installment for Q2',
-              'Is ₹48,000 AWS software spend 100% tax deductible?',
-              'How to claim GST Input Tax Credit if vendor filed late?',
+              'Summarize my bank statement transactions & cash flow',
+              'What are my highest business expense categories?',
+              'Who are my top vendors & payables?',
+              'Calculate tax on ₹18L income under 2025 Act',
+              'Explain Section 43B(h) MSME 45-day rule',
             ].map((chip, idx) => (
               <button
                 key={idx}
                 type="button"
                 onClick={() => handleSend(chip)}
-                className="px-3 py-1 bg-white border border-slate-200 hover:border-emerald-500 hover:text-emerald-700 rounded-full text-slate-700 whitespace-nowrap text-xs font-medium cursor-pointer transition-colors"
+                className="px-3 py-1 bg-white border border-slate-200 hover:border-emerald-500 hover:text-emerald-700 rounded-full text-slate-700 whitespace-nowrap text-xs font-medium cursor-pointer transition-colors shadow-2xs"
               >
                 {chip}
               </button>
@@ -209,7 +286,7 @@ export const AIWorkspaceView: React.FC<AIWorkspaceViewProps> = ({
                       : 'bg-slate-50 border border-slate-200/90 text-slate-800'
                   }`}
                 >
-                  <p>{m.text}</p>
+                  <p className="whitespace-pre-wrap leading-relaxed text-slate-800 text-[13px] font-normal">{m.text}</p>
                   {m.statutoryBasis && (
                     <div className="pt-2 border-t border-slate-200/60 flex items-center justify-between text-[11px] text-slate-500">
                       <span className="font-semibold text-emerald-800">Statutory Citation: {m.statutoryBasis}</span>

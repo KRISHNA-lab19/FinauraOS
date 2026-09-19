@@ -6,7 +6,12 @@
   NODE_VERSION = "20"
 
 # Single-Page Application (SPA) routing
-# Ensures client-side routes (e.g. /dashboard, /invoices, /reports) resolve to index.html without 404
+# Ensures client-side routes (e.g. /auth/callback, /dashboard, /invoices) resolve to index.html without 404
+[[redirects]]
+  from = "/auth/callback"
+  to = "/index.html"
+  status = 200
+
 [[redirects]]
   from = "/*"
   to = "/index.html"

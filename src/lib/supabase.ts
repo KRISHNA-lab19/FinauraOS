@@ -96,6 +96,15 @@ export function mapSupabaseUserToAccount(supabaseUser: SupabaseAuthUser): UserAc
   };
 }
 
+// Get normalized OAuth callback URL (must point to FINAURA /auth/callback, never Supabase auth/v1/callback)
+export function getOAuthCallbackUrl(customRedirect?: string): string {
+  if (customRedirect) return customRedirect;
+  if (typeof window !== 'undefined' && window.location?.origin) {
+    return `${window.location.origin}/auth/callback`;
+  }
+  return 'https://finauraos.netlify.app/auth/callback';
+}
+
 // Supabase Authentication Handlers
 export async function supabaseSignUp(
   email: string,
@@ -103,6 +112,7 @@ export async function supabaseSignUp(
   fullName: string
 ): Promise<{ user: UserAccount | null; error: string | null; confirmationRequired?: boolean }> {
   try {
+    const callbackUrl = getOAuthCallbackUrl();
     const { data, error } = await supabase.auth.signUp({
       email,
       password,
@@ -110,6 +120,7 @@ export async function supabaseSignUp(
         data: {
           full_name: fullName,
         },
+        emailRedirectTo: callbackUrl,
       },
     });
 
@@ -126,6 +137,28 @@ export async function supabaseSignUp(
     return { user: null, error: 'Sign up failed' };
   } catch (err: any) {
     return { user: null, error: err?.message || 'Network error signing up' };
+  }
+}
+
+export async function supabaseResendConfirmation(
+  email: string
+): Promise<{ error: string | null }> {
+  try {
+    const callbackUrl = getOAuthCallbackUrl();
+    const { error } = await supabase.auth.resend({
+      type: 'signup',
+      email,
+      options: {
+        emailRedirectTo: callbackUrl,
+      },
+    });
+
+    if (error) {
+      return { error: error.message };
+    }
+    return { error: null };
+  } catch (err: any) {
+    return { error: err?.message || 'Failed to resend confirmation email' };
   }
 }
 
@@ -157,16 +190,34 @@ export async function supabaseSignInWithGoogle(
   customRedirect?: string
 ): Promise<{ error: string | null; url?: string | null }> {
   try {
-    const callbackUrl = customRedirect || `${window.location.origin}/auth/callback`;
+    const callbackUrl = getOAuthCallbackUrl(customRedirect);
+    const isDev = Boolean(
+      (import.meta as any).env?.DEV ||
+      (typeof window !== 'undefined' &&
+        (window.location.hostname === 'localhost' ||
+          window.location.hostname === '127.0.0.1'))
+    );
+
+    if (isDev) {
+      console.log('[OAuth Flow] OAuth button clicked');
+      console.log('[OAuth Flow] redirectTo URL:', callbackUrl);
+    }
+
     const { data, error } = await supabase.auth.signInWithOAuth({
       provider: 'google',
       options: {
         redirectTo: callbackUrl,
       },
     });
+
     if (error) {
       return { error: error.message };
     }
+
+    if (data?.url && typeof window !== 'undefined') {
+      window.location.assign(data.url);
+    }
+
     return { error: null, url: data?.url };
   } catch (err: any) {
     return { error: err?.message || 'Google OAuth initialization failed' };

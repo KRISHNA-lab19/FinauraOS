@@ -25,7 +25,7 @@ import {
   Flame,
   ArrowUpRight,
 } from 'lucide-react';
-import { NavTab, BusinessProfile } from '../types';
+import { NavTab, BusinessProfile, Transaction, Invoice } from '../types';
 import { solveQueryLocally } from '../utils/statutorySolver';
 import { subscriptionManager } from '../lib/subscription';
 
@@ -35,6 +35,8 @@ interface AskFinauraDrawerProps {
   initialPrompt?: string;
   onNavigate: (tab: NavTab) => void;
   profile?: BusinessProfile;
+  transactions?: Transaction[];
+  invoices?: Invoice[];
 }
 
 type AIMode = 'problem_solver' | 'chat' | 'scenario_simulator';
@@ -120,6 +122,8 @@ export const AskFinauraDrawer: React.FC<AskFinauraDrawerProps> = ({
   initialPrompt,
   onNavigate,
   profile,
+  transactions = [],
+  invoices = [],
 }) => {
   const [activeMode, setActiveMode] = useState<AIMode>('problem_solver');
   const [messages, setMessages] = useState<
@@ -212,6 +216,8 @@ export const AskFinauraDrawer: React.FC<AskFinauraDrawerProps> = ({
               gstLiability: '22,320',
               uncategorizedCount: 3,
             },
+            transactions,
+            invoices,
           },
         }),
       });
@@ -221,7 +227,7 @@ export const AskFinauraDrawer: React.FC<AskFinauraDrawerProps> = ({
       clearTimeout(stageTimer2);
 
       let finalOutput = '';
-      let finalSource = data.source || 'Gemini 3.7 AI • Income Tax Act 2025';
+      let finalSource = data.source || 'Gemini 3.8 AI • Income Tax Act 2025';
 
       if (data.reasoning) {
         finalOutput = data.reasoning;

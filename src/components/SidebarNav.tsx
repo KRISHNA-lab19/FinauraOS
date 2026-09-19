@@ -453,7 +453,14 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
           >
             <div className="flex items-center gap-3 min-w-0">
               <Sparkles className="w-4 h-4 text-emerald-400 shrink-0" />
-              {!isCollapsed && <span className="truncate">AI Intelligence</span>}
+              {!isCollapsed && (
+                <div className="flex items-center gap-2 truncate">
+                  <span className="truncate">AI Intelligence</span>
+                  <span className="text-[9px] font-extrabold uppercase px-1.5 py-0.2 bg-emerald-500/20 text-emerald-300 rounded border border-emerald-500/30">
+                    Live
+                  </span>
+                </div>
+              )}
             </div>
 
             {!isCollapsed && (

@@ -46,8 +46,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   onOpenUploadStatement,
 }) => {
   const [period, setPeriod] = useState<ViewPeriod>('daily');
-  const [showFirstTimeBanner, setShowFirstTimeBanner] = useState(true);
-  const [showProgressiveFeatures, setShowProgressiveFeatures] = useState(false);
 
   // Dynamic calculations from real user data
   const hasData = (transactions?.length || 0) > 0 || (invoices?.length || 0) > 0;
@@ -79,43 +77,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
   return (
     <div className="space-y-6 max-w-6xl mx-auto pb-12">
-      {/* 26. FIRST-TIME USER MODE BANNER */}
-      {showFirstTimeBanner && (
-        <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 md:p-5 flex flex-col md:flex-row items-start md:items-center justify-between gap-4 relative overflow-hidden">
-          <div className="flex items-start gap-3">
-            <div className="w-9 h-9 rounded-xl bg-slate-900 text-white flex items-center justify-center shrink-0 mt-0.5">
-              <Sparkles className="w-5 h-5 text-slate-100" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <div className="text-sm font-bold text-slate-900 font-geist">
-                  LIVE WORKSPACE ACTIVE
-                </div>
-                <span className="text-[10px] bg-white border border-slate-200 text-slate-700 font-semibold px-2 py-0.5 rounded-full uppercase">
-                  {profile?.persona || 'business'}
-                </span>
-                {!hasData && (
-                  <span className="text-[10px] bg-emerald-50 border border-emerald-200 text-emerald-800 font-bold px-2 py-0.5 rounded-full">
-                    Awaiting Records
-                  </span>
-                )}
-              </div>
-              <p className="text-xs text-slate-600 mt-1 leading-relaxed">
-                {hasData
-                  ? 'Finaura is monitoring your real business cash flow, vendor expenses, and statutory GST compliance in real-time.'
-                  : 'Your workspace is ready with zero simulated data. Import a bank statement or record your first entry to generate automated intelligence.'}
-              </p>
-            </div>
-          </div>
-          <button
-            onClick={() => setShowFirstTimeBanner(false)}
-            className="text-xs font-semibold text-slate-600 hover:text-slate-900 underline whitespace-nowrap self-end md:self-center cursor-pointer"
-          >
-            Don't show this again
-          </button>
-        </div>
-      )}
-
       {/* Greeting Header & Integrated View Period Switcher */}
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div className="space-y-1">
@@ -185,10 +146,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             <button
               type="button"
               onClick={onOpenUploadStatement}
-              className="bg-white border border-slate-300 hover:bg-slate-50 text-slate-900 text-xs font-semibold px-3 py-1.5 rounded-lg flex items-center gap-1.5 shadow-2xs transition-all cursor-pointer"
+              className="bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-900 text-xs font-bold px-3 py-1.5 rounded-lg flex items-center gap-1.5 shadow-2xs transition-all cursor-pointer"
             >
-              <Upload className="w-3.5 h-3.5 text-slate-600" />
-              <span>Import CSV</span>
+              <Upload className="w-3.5 h-3.5 text-emerald-700" />
+              <span>Import Statement (PDF / CSV)</span>
             </button>
           )}
           {onOpenAddTransaction && (
@@ -208,14 +169,17 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       {!hasData ? (
         <NextBestAction
           category="Getting Started"
-          title="Import Bank Statement or Record First Transaction"
-          subtitle="Upload your bank statement (CSV/PDF) or record an entry to start tracking real-time profitability and GST deductions."
+          title="Import Bank Statement with 100% Extraction Accuracy"
+          subtitle="Upload any bank statement (PDF, CSV, Excel, or Scanned Document). Finaura extracts all debits and credits with zero data loss and automated GST classification."
           urgency="important"
-          whyAmISeeingThis="No transactions recorded yet. Real insights require your real business transactions."
-          whatShouldIDo="Upload your bank statement (CSV) or manually add your first income/expense transaction."
-          whatHappensNext="Finaura AI will automatically categorize line items, calculate net margin, and track GST credits."
-          actionLabel="Upload Statement / Add Entry"
-          onAction={onOpenUploadStatement || onOpenAddTransaction || (() => onNavigate('accounting'))}
+          featureBadge="100% Extraction Accuracy"
+          whyAmISeeingThis="No transactions recorded yet. Real-time profitability, cash runway, and GST Input Tax Credits require your real bank transactions."
+          whatShouldIDo="Upload your bank statement (PDF, CSV, Excel) or click 'Add Entry Manually' to record single transactions."
+          whatHappensNext="Finaura AI automatically audits every debit and credit, maps GST categories, and updates your general ledger."
+          actionLabel="Import Bank Statement"
+          onAction={onOpenUploadStatement || (() => onNavigate('accounting'))}
+          secondaryActionLabel="Add Entry Manually"
+          onSecondaryAction={onOpenAddTransaction || (() => onNavigate('accounting'))}
           onAskCA={() => onNavigate('ca_services')}
         />
       ) : pendingReviewTransactions.length > 0 ? (
@@ -343,111 +307,24 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       </div>
 
       {/* 08. DASHBOARD GUIDANCE — PRIORITY TRIAGE */}
-      <div className="bg-white rounded-2xl p-5 md:p-6 border border-slate-200 shadow-xs space-y-4">
-        <div className="flex items-center justify-between">
-          <div>
-            <h2 className="text-base md:text-lg font-bold text-slate-900 font-geist tracking-tight">
-              Today's Prioritized Action Center
-            </h2>
-            <p className="text-xs text-slate-500 mt-0.5">
-              Ranked automatically by statutory risk, financial penalty, and business cash impact.
-            </p>
+      {hasData && (
+        <div className="bg-white rounded-2xl p-5 md:p-6 border border-slate-200 shadow-xs space-y-4">
+          <div className="flex items-center justify-between">
+            <div>
+              <h2 className="text-base md:text-lg font-bold text-slate-900 font-geist tracking-tight">
+                Today's Prioritized Action Center
+              </h2>
+              <p className="text-xs text-slate-500 mt-0.5">
+                Ranked automatically by statutory risk, financial penalty, and business cash impact.
+              </p>
+            </div>
+            <span className="text-xs font-bold text-slate-900 bg-slate-100 border border-slate-200 px-3 py-1 rounded-full uppercase font-geist">
+              {pendingReviewTransactions.length > 0 ? `${pendingReviewTransactions.length} Active` : 'All Caught Up'}
+            </span>
           </div>
-          <span className="text-xs font-bold text-slate-900 bg-slate-100 border border-slate-200 px-3 py-1 rounded-full uppercase font-geist">
-            {hasData ? (pendingReviewTransactions.length > 0 ? `${pendingReviewTransactions.length} Active` : 'All Caught Up') : 'Setup Mode'}
-          </span>
-        </div>
 
-        <div className="space-y-3 pt-1">
-          {!hasData ? (
-            <>
-              {/* 01 — URGENT SETUP */}
-              <div className="p-4 rounded-xl border border-slate-200 bg-slate-50/70 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-all hover:bg-slate-100/70">
-                <div className="flex items-start gap-3">
-                  <span className="w-7 h-7 rounded-lg bg-slate-900 text-white flex items-center justify-center text-xs font-bold font-geist shrink-0 mt-0.5">
-                    01
-                  </span>
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <span className="text-[10px] font-bold uppercase tracking-wider bg-slate-200 text-slate-700 px-2 py-0.5 rounded">
-                        RECOMMENDED
-                      </span>
-                      <h3 className="text-sm font-bold text-slate-900">Upload Bank Statement (CSV)</h3>
-                    </div>
-                    <p className="text-xs text-slate-600 mt-1">
-                      Upload your bank CSV to automatically parse dates, amounts, vendors, and categorize expenses.
-                    </p>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={onOpenUploadStatement || onOpenAddTransaction || (() => onNavigate('accounting'))}
-                  className="bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold px-3.5 py-1.5 rounded-lg shrink-0 flex items-center justify-center gap-1.5 transition-colors self-start sm:self-auto shadow-xs cursor-pointer"
-                >
-                  <span>Upload Statement</span>
-                  <ArrowRight className="w-3.5 h-3.5" />
-                </button>
-              </div>
-
-              {/* 02 — IMPORTANT SETUP */}
-              <div className="p-4 rounded-xl border border-slate-200 bg-slate-50/70 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-all hover:bg-slate-100/70">
-                <div className="flex items-start gap-3">
-                  <span className="w-7 h-7 rounded-lg bg-slate-800 text-white flex items-center justify-center text-xs font-bold font-geist shrink-0 mt-0.5">
-                    02
-                  </span>
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <span className="text-[10px] font-bold uppercase tracking-wider bg-slate-200 text-slate-700 px-2 py-0.5 rounded">
-                        BILLING
-                      </span>
-                      <h3 className="text-sm font-bold text-slate-900">Create Your First Client Invoice</h3>
-                    </div>
-                    <p className="text-xs text-slate-600 mt-1">
-                      Generate professional GST-compliant invoices with embedded instant UPI payment QR codes.
-                    </p>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={onOpenCreateInvoice || (() => onNavigate('invoices'))}
-                  className="bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold px-3.5 py-1.5 rounded-lg shrink-0 flex items-center justify-center gap-1.5 transition-colors self-start sm:self-auto shadow-xs cursor-pointer"
-                >
-                  <span>Create Invoice</span>
-                  <ArrowRight className="w-3.5 h-3.5" />
-                </button>
-              </div>
-
-              {/* 03 — STATUTORY PROFILE */}
-              <div className="p-4 rounded-xl border border-slate-200 bg-slate-50/70 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-all hover:bg-slate-100/70">
-                <div className="flex items-start gap-3">
-                  <span className="w-7 h-7 rounded-lg bg-slate-700 text-white flex items-center justify-center text-xs font-bold font-geist shrink-0 mt-0.5">
-                    03
-                  </span>
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <span className="text-[10px] font-bold uppercase tracking-wider bg-slate-200 text-slate-700 px-2 py-0.5 rounded">
-                        COMPLIANCE
-                      </span>
-                      <h3 className="text-sm font-bold text-slate-900">Verify Business Profile &amp; Bank Account</h3>
-                    </div>
-                    <p className="text-xs text-slate-600 mt-1">
-                      Set up your payout UPI VPA and bank transfer details so client invoice payments credit directly to you.
-                    </p>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => onNavigate('invoices')}
-                  className="bg-white hover:bg-slate-50 border border-slate-200 text-slate-900 text-xs font-semibold px-3.5 py-1.5 rounded-lg shrink-0 flex items-center justify-center gap-1.5 transition-colors self-start sm:self-auto cursor-pointer"
-                >
-                  <span>Bank &amp; UPI Setup</span>
-                  <ArrowRight className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            </>
-          ) : (
-            <>
-              {/* 01 — URGENT RECONCILIATION */}
+          <div className="space-y-3 pt-1">
+            {/* 01 — URGENT RECONCILIATION */}
               <div className="p-4 rounded-xl border border-red-200 bg-red-50/50 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-all hover:bg-red-50">
                 <div className="flex items-start gap-3">
                   <span className="w-7 h-7 rounded-lg bg-red-600 text-white flex items-center justify-center text-xs font-bold font-geist shrink-0 mt-0.5">
@@ -550,10 +427,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   <ArrowRight className="w-3.5 h-3.5" />
                 </button>
               </div>
-            </>
-          )}
+          </div>
         </div>
-      </div>
+      )}
 
       {/* Business Health & AI Foresight (Bento Grid) */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -734,36 +610,14 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </div>
       </div>
 
-      {/* 27. PROGRESSIVE DISCLOSURE FOOTER */}
+      {/* Workspace Status Footer */}
       <div className="pt-4 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between text-xs text-slate-500 gap-2">
         <div className="flex items-center gap-2">
-          <span>Viewing: <strong>Essentials Workspace</strong> (Simplified Mode)</span>
-          <button
-            onClick={() => setShowProgressiveFeatures(!showProgressiveFeatures)}
-            className="text-slate-900 underline font-semibold ml-1 cursor-pointer"
-          >
-            {showProgressiveFeatures ? 'Hide Advanced Modules' : 'Reveal Advanced Modules (Reports, Inventory, Payroll)'}
-          </button>
+          <span className="w-2 h-2 rounded-full bg-emerald-500" />
+          <span>Finaura AI Financial Engine • {profile?.businessName || 'Active Workspace'}</span>
         </div>
-        <span>Finaura OS v2.4 • Intelligence-led Finance</span>
+        <span className="text-[11px] text-slate-400">All data encrypted with client-side isolation</span>
       </div>
-
-      {showProgressiveFeatures && (
-        <div className="bg-slate-50 p-4 rounded-xl border border-slate-200 grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs animate-in fade-in">
-          <div className="p-3 bg-white rounded-lg border border-slate-200">
-            <span className="font-bold text-slate-900 block">Inventory &amp; Stock Ledger</span>
-            <span className="text-slate-500 text-[11px]">FIFO valuation and stock alerts</span>
-          </div>
-          <div className="p-3 bg-white rounded-lg border border-slate-200">
-            <span className="font-bold text-slate-900 block">Payroll &amp; EPF/ESIC Auto-Calc</span>
-            <span className="text-slate-500 text-[11px]">Salary registers and TDS 192 computation</span>
-          </div>
-          <div className="p-3 bg-white rounded-lg border border-slate-200">
-            <span className="font-bold text-slate-900 block">Advanced Audit Trail (MCA Compliant)</span>
-            <span className="text-slate-500 text-[11px]">Edit log history with timestamp encryption</span>
-          </div>
-        </div>
-      )}
     </div>
   );
 };

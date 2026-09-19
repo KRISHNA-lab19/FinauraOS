@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { X, CheckCircle2, ArrowRight, ArrowLeft, Plus, IndianRupee, ShieldCheck, Tag, Building2, Calendar } from 'lucide-react';
 import { Transaction } from '../../types';
 
@@ -23,6 +23,17 @@ export const AddTransactionModal: React.FC<AddTransactionModalProps> = ({
   const [taxDeductible, setTaxDeductible] = useState<boolean>(true);
   const [gstEligible, setGstEligible] = useState<boolean>(true);
   const [gstin, setGstin] = useState<string>('');
+
+  // Keep input blank on modal open so the user can enter their own input without defaults
+  useEffect(() => {
+    if (isOpen) {
+      setAmount('');
+      setVendor('');
+      setDescription('');
+      setGstin('');
+      setStep(1);
+    }
+  }, [isOpen]);
 
   if (!isOpen) return null;
 
@@ -119,11 +130,15 @@ export const AddTransactionModal: React.FC<AddTransactionModalProps> = ({
                     ₹
                   </span>
                   <input
+                    id="transaction-amount-input"
                     type="number"
+                    min="0"
+                    step="any"
                     value={amount}
                     onChange={(e) => setAmount(e.target.value)}
-                    placeholder="0"
-                    className="w-full pl-10 pr-4 py-3 text-3xl font-extrabold text-slate-900 border border-slate-300 rounded-xl focus:ring-2 focus:ring-emerald-500 focus:outline-none text-center bg-slate-50/50"
+                    placeholder=""
+                    autoFocus
+                    className="w-full pl-10 pr-4 py-3 text-3xl font-extrabold text-slate-900 border border-slate-300 rounded-xl focus:ring-2 focus:ring-emerald-500 focus:outline-none text-center bg-white"
                   />
                 </div>
               </div>

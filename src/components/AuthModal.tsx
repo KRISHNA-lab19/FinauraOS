@@ -20,6 +20,7 @@ import {
   supabaseSignIn,
   supabaseSignInWithGoogle,
   supabaseResetPassword,
+  supabaseResendConfirmation,
 } from '../lib/supabase';
 
 interface AuthModalProps {
@@ -47,6 +48,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const [loadingStatus, setLoadingStatus] = useState<string>('');
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [resetSuccessMessage, setResetSuccessMessage] = useState<string | null>(null);
+  const [confirmationEmailPending, setConfirmationEmailPending] = useState<string | null>(null);
+  const [isResendingConfirmation, setIsResendingConfirmation] = useState<boolean>(false);
 
   if (!isOpen) return null;
 
@@ -63,6 +66,9 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         setErrorMessage(res.error);
         return;
       }
+      if (res.url) {
+        window.location.assign(res.url);
+      }
       // Browser will redirect to Google OAuth endpoint via Supabase
     } catch (err: any) {
       setLoadingProvider(null);
@@ -70,7 +76,25 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     }
   };
 
-  // 2. Apple ID Sign-In handler
+  // 2. Resend Confirmation Handler
+  const handleResendConfirmation = async () => {
+    if (!confirmationEmailPending) return;
+    setIsResendingConfirmation(true);
+    try {
+      const res = await supabaseResendConfirmation(confirmationEmailPending);
+      setIsResendingConfirmation(false);
+      if (res.error) {
+        setErrorMessage(`Could not resend email: ${res.error}`);
+      } else {
+        setResetSuccessMessage(`A new verification email was sent to ${confirmationEmailPending}.`);
+      }
+    } catch (err: any) {
+      setIsResendingConfirmation(false);
+      setErrorMessage(err?.message || 'Failed to resend confirmation email');
+    }
+  };
+
+  // 3. Apple ID Sign-In handler
   const handleAppleSignIn = () => {
     setErrorMessage(null);
     setLoadingProvider('apple');
@@ -95,7 +119,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     }, 600);
   };
 
-  // 3. Email/Password Submission handler via Supabase
+  // 4. Email/Password Submission handler via Supabase
   const handleEmailSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMessage(null);
@@ -135,12 +159,18 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       const res = await supabaseSignUp(email.trim(), password, name.trim());
       setLoadingProvider(null);
       if (res.error) {
-        // If rate-limited or unconfirmed email required, fallback cleanly with session
-        if (res.error.includes('already registered')) {
+        if (res.error.toLowerCase().includes('already registered')) {
           setErrorMessage('This email is already registered in Supabase. Please sign in instead.');
           return;
         }
         setErrorMessage(res.error);
+        return;
+      }
+      if (res.confirmationRequired) {
+        setConfirmationEmailPending(email.trim());
+        setResetSuccessMessage(
+          `A verification link has been sent to ${email.trim()}. Please check your inbox (and spam folder) to confirm your account.`
+        );
         return;
       }
       if (res.user) {
@@ -152,8 +182,12 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       const res = await supabaseSignIn(email.trim(), password);
       setLoadingProvider(null);
       if (res.error) {
-        // If user is signing in for the first time, allow quick registration or display error
-        if (res.error.includes('Invalid login credentials')) {
+        if (res.error.toLowerCase().includes('email not confirmed')) {
+          setConfirmationEmailPending(email.trim());
+          setErrorMessage(
+            'Your email has not been confirmed yet. Please verify your email before logging in, or click "Resend confirmation email" below.'
+          );
+        } else if (res.error.includes('Invalid login credentials')) {
           setErrorMessage('Invalid credentials. If you are a new user, click "Create an account" below.');
         } else {
           setErrorMessage(res.error);
@@ -292,16 +326,40 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
         {/* Error / Success Notifications */}
         {errorMessage && (
-          <div className="mb-4 p-3 bg-red-50/80 border border-red-200/80 rounded-2xl text-xs text-red-700 flex items-start gap-2 animate-in fade-in">
-            <AlertCircle className="w-4 h-4 text-red-500 shrink-0 mt-0.5" />
-            <span>{errorMessage}</span>
+          <div className="mb-4 p-3 bg-red-50/90 border border-red-200/90 rounded-2xl text-xs text-red-700 flex flex-col gap-2 animate-in fade-in">
+            <div className="flex items-start gap-2">
+              <AlertCircle className="w-4 h-4 text-red-500 shrink-0 mt-0.5" />
+              <span className="leading-relaxed">{errorMessage}</span>
+            </div>
+            {confirmationEmailPending && (
+              <button
+                type="button"
+                onClick={handleResendConfirmation}
+                disabled={isResendingConfirmation}
+                className="self-start text-[11px] font-bold text-red-800 underline hover:text-red-900 disabled:opacity-50 cursor-pointer pl-6"
+              >
+                {isResendingConfirmation ? 'Resending verification email...' : 'Click here to resend confirmation email'}
+              </button>
+            )}
           </div>
         )}
 
         {resetSuccessMessage && (
-          <div className="mb-4 p-3 bg-emerald-50/80 border border-emerald-200/80 rounded-2xl text-xs text-emerald-800 flex items-start gap-2 animate-in fade-in">
-            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
-            <span>{resetSuccessMessage}</span>
+          <div className="mb-4 p-3 bg-emerald-50/90 border border-emerald-200/90 rounded-2xl text-xs text-emerald-800 flex flex-col gap-2 animate-in fade-in">
+            <div className="flex items-start gap-2">
+              <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+              <span className="leading-relaxed">{resetSuccessMessage}</span>
+            </div>
+            {confirmationEmailPending && (
+              <button
+                type="button"
+                onClick={handleResendConfirmation}
+                disabled={isResendingConfirmation}
+                className="self-start text-[11px] font-bold text-emerald-800 underline hover:text-emerald-950 disabled:opacity-50 cursor-pointer pl-6"
+              >
+                {isResendingConfirmation ? 'Sending another email...' : 'Resend confirmation email'}
+              </button>
+            )}
           </div>
         )}
 

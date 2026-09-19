@@ -143,17 +143,49 @@ export function parseTransactionsFromCsv(csvText: string): {
     };
   }
 
-  // Parse header line to detect column positions
-  const headerLine = lines[0].toLowerCase();
-  const headerCols = splitCsvLine(headerLine);
+  // Search for the true header row within the first 30 lines
+  let headerIndex = -1;
+  let headerCols: string[] = [];
 
-  let dateIdx = headerCols.findIndex((c) => c.includes('date') || c.includes('txn') || c.includes('time'));
-  let descIdx = headerCols.findIndex((c) => c.includes('desc') || c.includes('narration') || c.includes('particulars') || c.includes('party'));
-  let amountIdx = headerCols.findIndex((c) => c === 'amount' || c.includes('total') || c.includes('amt'));
-  let debitIdx = headerCols.findIndex((c) => c.includes('debit') || c.includes('dr') || c.includes('withdrawal'));
-  let creditIdx = headerCols.findIndex((c) => c.includes('credit') || c.includes('cr') || c.includes('deposit'));
-  let typeIdx = headerCols.findIndex((c) => c.includes('type'));
+  for (let idx = 0; idx < Math.min(lines.length, 30); idx++) {
+    const rawCols = splitCsvLine(lines[idx]);
+    const lowerCols = rawCols.map((c) => c.toLowerCase().trim());
+    const hasDateCol = lowerCols.some(
+      (c) => c.includes('date') || c.includes('txn') || c.includes('time') || c === 'dt'
+    );
+    const hasAmountCol = lowerCols.some(
+      (c) =>
+        c.includes('amount') ||
+        c.includes('debit') ||
+        c.includes('credit') ||
+        c.includes('withdrawal') ||
+        c.includes('deposit') ||
+        c.includes('amt') ||
+        c === 'dr' ||
+        c === 'cr'
+    );
+
+    if (hasDateCol && hasAmountCol) {
+      headerIndex = idx;
+      headerCols = lowerCols;
+      break;
+    }
+  }
+
+  // If no explicit header detected, default to row 0
+  if (headerIndex === -1) {
+    headerIndex = 0;
+    headerCols = splitCsvLine(lines[0]).map((c) => c.toLowerCase().trim());
+  }
+
+  let dateIdx = headerCols.findIndex((c) => c.includes('date') || c.includes('txn') || c.includes('time') || c === 'dt');
+  let descIdx = headerCols.findIndex((c) => c.includes('desc') || c.includes('narration') || c.includes('particulars') || c.includes('party') || c.includes('remark'));
+  let amountIdx = headerCols.findIndex((c) => c === 'amount' || c.includes('total amt') || c.includes('net amt') || c === 'amt');
+  let debitIdx = headerCols.findIndex((c) => c.includes('debit') || c.includes('withdrawal') || c === 'dr');
+  let creditIdx = headerCols.findIndex((c) => c.includes('credit') || c.includes('deposit') || c === 'cr');
+  let typeIdx = headerCols.findIndex((c) => c === 'type' || c.includes('dr/cr') || c.includes('cr/dr'));
   let categoryIdx = headerCols.findIndex((c) => c.includes('category'));
+  let refIdx = headerCols.findIndex((c) => c.includes('chq') || c.includes('ref') || c.includes('cheque') || c.includes('utr'));
 
   // Default fallback if headers are not explicitly labeled
   if (dateIdx === -1) dateIdx = 0;
@@ -162,7 +194,7 @@ export function parseTransactionsFromCsv(csvText: string): {
   const rows: ParsedTransactionRow[] = [];
   let totalAmount = 0;
 
-  for (let i = 1; i < lines.length; i++) {
+  for (let i = headerIndex + 1; i < lines.length; i++) {
     const rawLine = lines[i];
     const cols = splitCsvLine(rawLine);
 
@@ -170,6 +202,18 @@ export function parseTransactionsFromCsv(csvText: string): {
 
     const rawDate = cols[dateIdx] || new Date().toISOString().split('T')[0];
     const rawDesc = cols[descIdx] || `Transaction #${i}`;
+
+    // Skip summary / footer rows (e.g. "Total Debits", "Closing Balance", etc.)
+    const lowerDesc = rawDesc.toLowerCase();
+    if (
+      lowerDesc.includes('closing balance') ||
+      lowerDesc.includes('total amount') ||
+      lowerDesc.includes('generated on') ||
+      lowerDesc.includes('page ') ||
+      lowerDesc.includes('*** end')
+    ) {
+      continue;
+    }
 
     let amount = 0;
     let type: 'debit' | 'credit' = 'debit';
@@ -267,13 +311,36 @@ function splitCsvLine(line: string): string[] {
 
 function formatDateString(str: string): string {
   if (!str) return new Date().toISOString().split('T')[0];
+  const trimmed = str.trim();
+
+  // Handle standard YYYY-MM-DD
+  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return trimmed;
+
+  const months: Record<string, string> = {
+    jan: '01', feb: '02', mar: '03', apr: '04', may: '05', jun: '06',
+    jul: '07', aug: '08', sep: '09', oct: '10', nov: '11', dec: '12',
+  };
+
+  // Check for DD-Mon-YYYY e.g. 15-Aug-2026 or 15 Aug 2026
+  const monMatch = trimmed.match(/^(\d{1,2})[-\s/]([a-zA-Z]{3})[-\s/](\d{2,4})$/);
+  if (monMatch) {
+    const day = monMatch[1].padStart(2, '0');
+    const month = months[monMatch[2].toLowerCase()] || '01';
+    let year = monMatch[3];
+    if (year.length === 2) year = `20${year}`;
+    return `${year}-${month}-${day}`;
+  }
+
   // Handle DD/MM/YYYY or DD-MM-YYYY
-  const parts = str.split(/[/.-]/);
+  const parts = trimmed.split(/[/.-]/);
   if (parts.length === 3) {
-    if (parts[0].length === 2 && parts[2].length === 4) {
+    if (parts[0].length <= 2 && parts[2].length === 4) {
       // DD/MM/YYYY -> YYYY-MM-DD
       return `${parts[2]}-${parts[1].padStart(2, '0')}-${parts[0].padStart(2, '0')}`;
+    } else if (parts[0].length === 4 && parts[2].length <= 2) {
+      // YYYY/MM/DD -> YYYY-MM-DD
+      return `${parts[0]}-${parts[1].padStart(2, '0')}-${parts[2].padStart(2, '0')}`;
     }
   }
-  return str;
+  return trimmed;
 }
