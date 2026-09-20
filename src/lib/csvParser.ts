@@ -12,6 +12,7 @@ export interface ParsedTransactionRow {
   status: 'pending_review' | 'approved';
   rawLine?: string;
   validationError?: string;
+  bufferId?: string;
 }
 
 /**

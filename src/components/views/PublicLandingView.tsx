@@ -28,6 +28,7 @@ import {
 } from 'lucide-react';
 import { FinauraLogo } from '../FinauraLogo';
 import { AuthModal } from '../AuthModal';
+import { HlsBackgroundVideo } from '../HlsBackgroundVideo';
 import { useTypewriter } from '../../hooks/useTypewriter';
 import { UserPersona, UserAccount, PlanTier, BillingCycle } from '../../types';
 import { PublicPricingSection } from '../pricing/PublicPricingSection';
@@ -627,31 +628,46 @@ export const PublicLandingView: React.FC<PublicLandingProps> = ({
         </main>
 
         {/* Seamless Blend Gradient at bottom into Overview section */}
-        <div className="absolute bottom-0 left-0 right-0 h-32 bg-gradient-to-t from-white via-white/80 to-transparent pointer-events-none z-[6]" />
+        <div className="absolute bottom-0 left-0 right-0 h-32 bg-gradient-to-t from-slate-950 via-slate-950/80 to-transparent pointer-events-none z-[6]" />
       </section>
 
       {/* 2. OVERVIEW & VALUE PROPOSITION SECTION */}
-      <section id="overview" className="relative pt-12 pb-20 md:pt-16 md:pb-28 px-4 sm:px-6 lg:px-8 overflow-hidden bg-white">
-        {/* Subtle Decorative Grid Pattern */}
-        <div aria-hidden="true" className="absolute inset-0 bg-[linear-gradient(to_right,#f1f5f9_1px,transparent_1px),linear-gradient(to_bottom,#f1f5f9_1px,transparent_1px)] bg-[size:4rem_4rem] [mask-image:radial-gradient(ellipse_60%_50%_at_50%_0%,#000_70%,transparent_100%)] pointer-events-none opacity-60 z-0" />
+      <section id="overview" className="relative min-h-[580px] pt-12 pb-20 md:pt-16 md:pb-28 px-4 sm:px-6 lg:px-8 overflow-hidden bg-slate-950 text-white">
+        {/* Animated Background Video */}
+        <div className="absolute inset-0 z-0 overflow-hidden pointer-events-none select-none">
+          <HlsBackgroundVideo
+            src="https://stream.mux.com/T6oQJQ02cQ6N01TR6iHwZkKFkbepS34dkkIc9iukgy400g.m3u8"
+            fallbackMp4="/videos/overview_bg.mp4"
+            className="w-full h-full object-cover opacity-80 sm:opacity-90"
+          />
+          {/* Ambient overlays for readability and smooth section transitions */}
+          <div className="absolute inset-0 bg-slate-950/40" />
+          <div className="absolute inset-0 bg-gradient-to-b from-slate-950/80 via-transparent to-slate-950/90" />
+        </div>
+
+        {/* Live Motion Status Indicator */}
+        <div className="absolute bottom-3 right-4 z-10 hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-900/70 border border-slate-700/60 backdrop-blur-md text-[11px] text-slate-400 font-medium pointer-events-none">
+          <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+          <span>Active Motion Stream</span>
+        </div>
 
         <div className="relative z-10 max-w-5xl mx-auto text-center flex flex-col items-center">
           {/* Target Audience Pill Badge */}
-          <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-slate-100 text-slate-800 text-xs sm:text-sm font-medium mb-8 border border-slate-200 shadow-sm">
-            <span className="w-2 h-2 rounded-full bg-blue-600" />
+          <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-blue-500/20 text-blue-300 text-xs sm:text-sm font-medium mb-8 border border-blue-400/30 backdrop-blur-md shadow-sm">
+            <span className="w-2 h-2 rounded-full bg-blue-400 animate-pulse" />
             <span>Built for Indian Founders, Freelancers &amp; MSMEs</span>
           </div>
 
           {/* Main Headline */}
-          <h1 className="text-3xl sm:text-5xl md:text-6xl font-bold tracking-tight text-slate-900 max-w-4xl leading-[1.14] mb-6">
+          <h1 className="text-3xl sm:text-5xl md:text-6xl font-bold tracking-tight text-white max-w-4xl leading-[1.14] mb-6">
             Business finance and compliance,{' '}
-            <span className="text-slate-600 font-semibold block sm:inline">
+            <span className="text-blue-300 font-semibold block sm:inline">
               without the accounting chaos.
             </span>
           </h1>
 
           {/* Subheadline */}
-          <p className="text-base sm:text-lg md:text-xl text-slate-600 max-w-3xl leading-relaxed mb-10">
+          <p className="text-base sm:text-lg md:text-xl text-slate-300 max-w-3xl leading-relaxed mb-10">
             Finaura eliminates spreadsheets and surprise tax notices with plain-language decisions.
             Connect bank accounts, track GST &amp; TDS deadlines in real time, and collaborate
             directly with certified Chartered Accountants.
@@ -665,7 +681,7 @@ export const PublicLandingView: React.FC<PublicLandingProps> = ({
               onClick={() => {
                 if (onEnterApp) onEnterApp();
               }}
-              className="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 bg-blue-600 hover:bg-blue-700 text-white text-base font-semibold px-7 py-3.5 rounded-full transition-all shadow-md hover:shadow-lg active:scale-98 cursor-pointer"
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 bg-blue-600 hover:bg-blue-500 text-white text-base font-semibold px-7 py-3.5 rounded-full transition-all shadow-lg shadow-blue-500/30 active:scale-98 cursor-pointer"
             >
               <span>Get Started Free</span>
               <ArrowRight className="w-4 h-4" />
@@ -676,16 +692,16 @@ export const PublicLandingView: React.FC<PublicLandingProps> = ({
               onClick={() => {
                 if (onEnterApp) onEnterApp('freelancer', 'Aarav Studio');
               }}
-              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-slate-100 hover:bg-slate-200 text-slate-800 text-base font-medium px-6 py-3.5 rounded-full transition-colors border border-slate-200"
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-slate-900/80 hover:bg-slate-800 text-slate-200 text-base font-medium px-6 py-3.5 rounded-full transition-colors border border-slate-700/80 backdrop-blur-md cursor-pointer"
             >
-              <Laptop className="w-4 h-4 text-slate-600" />
+              <Laptop className="w-4 h-4 text-blue-400" />
               <span>Explore Live Workspace Demo</span>
             </button>
           </div>
 
           {/* Action Pills Container - Tool Specific Actions Placed below main headline and value prop */}
           <div className="w-full max-w-3xl mx-auto mb-12">
-            <span className="text-xs font-bold uppercase tracking-wider text-slate-600 block mb-3">
+            <span className="text-xs font-bold uppercase tracking-wider text-slate-400 block mb-3">
               Explore specialized tools:
             </span>
             <div
@@ -695,7 +711,7 @@ export const PublicLandingView: React.FC<PublicLandingProps> = ({
               <button
                 type="button"
                 onClick={() => scrollToSection('personas')}
-                className="inline-flex items-center justify-center bg-white text-slate-900 border border-slate-300 rounded-full text-xs sm:text-sm font-semibold px-4 py-2 hover:bg-slate-900 hover:text-white hover:border-slate-900 transition-all duration-200 cursor-pointer shadow-sm hover:shadow-md active:scale-95"
+                className="inline-flex items-center justify-center bg-slate-900/80 text-slate-200 border border-slate-700/80 rounded-full text-xs sm:text-sm font-semibold px-4 py-2 hover:bg-slate-800 hover:text-white hover:border-slate-500 transition-all duration-200 cursor-pointer shadow-sm hover:shadow-md active:scale-95 backdrop-blur-md"
               >
                 Sec 44ADA (50% Flat Tax)
               </button>
@@ -703,7 +719,7 @@ export const PublicLandingView: React.FC<PublicLandingProps> = ({
               <button
                 type="button"
                 onClick={() => scrollToSection('savings-estimator')}
-                className="inline-flex items-center justify-center bg-white text-slate-900 border border-slate-300 rounded-full text-xs sm:text-sm font-semibold px-4 py-2 hover:bg-slate-900 hover:text-white hover:border-slate-900 transition-all duration-200 cursor-pointer shadow-sm hover:shadow-md active:scale-95"
+                className="inline-flex items-center justify-center bg-slate-900/80 text-slate-200 border border-slate-700/80 rounded-full text-xs sm:text-sm font-semibold px-4 py-2 hover:bg-slate-800 hover:text-white hover:border-slate-500 transition-all duration-200 cursor-pointer shadow-sm hover:shadow-md active:scale-95 backdrop-blur-md"
               >
                 Calculate Tax Savings
               </button>
@@ -711,7 +727,7 @@ export const PublicLandingView: React.FC<PublicLandingProps> = ({
               <button
                 type="button"
                 onClick={() => scrollToSection('architecture')}
-                className="inline-flex items-center justify-center bg-white text-slate-900 border border-slate-300 rounded-full text-xs sm:text-sm font-semibold px-4 py-2 hover:bg-slate-900 hover:text-white hover:border-slate-900 transition-all duration-200 cursor-pointer shadow-sm hover:shadow-md active:scale-95"
+                className="inline-flex items-center justify-center bg-slate-900/80 text-slate-200 border border-slate-700/80 rounded-full text-xs sm:text-sm font-semibold px-4 py-2 hover:bg-slate-800 hover:text-white hover:border-slate-500 transition-all duration-200 cursor-pointer shadow-sm hover:shadow-md active:scale-95 backdrop-blur-md"
               >
                 GST 2B vs 3B Reconciliation
               </button>
@@ -719,7 +735,7 @@ export const PublicLandingView: React.FC<PublicLandingProps> = ({
               <button
                 type="button"
                 onClick={() => scrollToSection('ca-network')}
-                className="inline-flex items-center justify-center bg-white text-slate-900 border border-slate-300 rounded-full text-xs sm:text-sm font-semibold px-4 py-2 hover:bg-slate-900 hover:text-white hover:border-slate-900 transition-all duration-200 cursor-pointer shadow-sm hover:shadow-md active:scale-95"
+                className="inline-flex items-center justify-center bg-slate-900/80 text-slate-200 border border-slate-700/80 rounded-full text-xs sm:text-sm font-semibold px-4 py-2 hover:bg-slate-800 hover:text-white hover:border-slate-500 transition-all duration-200 cursor-pointer shadow-sm hover:shadow-md active:scale-95 backdrop-blur-md"
               >
                 Connect Verified CA
               </button>
@@ -728,7 +744,7 @@ export const PublicLandingView: React.FC<PublicLandingProps> = ({
                 type="button"
                 onClick={handleCopyEmail}
                 title="Click to copy email"
-                className="inline-flex items-center justify-center bg-slate-900 text-white border border-slate-900 rounded-full text-xs sm:text-sm font-semibold px-4 py-2 gap-2 hover:bg-slate-800 transition-all duration-200 cursor-pointer shadow-sm hover:shadow-md active:scale-95"
+                className="inline-flex items-center justify-center bg-blue-600/20 text-blue-300 border border-blue-500/40 rounded-full text-xs sm:text-sm font-semibold px-4 py-2 gap-2 hover:bg-blue-600/30 hover:border-blue-400 transition-all duration-200 cursor-pointer shadow-sm hover:shadow-md active:scale-95 backdrop-blur-md"
               >
                 <span>
                   {copied ? 'Copied!' : (
@@ -740,46 +756,73 @@ export const PublicLandingView: React.FC<PublicLandingProps> = ({
                 {copied ? (
                   <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
                 ) : (
-                  <Copy className="w-3.5 h-3.5 text-slate-300 shrink-0" />
+                  <Copy className="w-3.5 h-3.5 text-blue-400 shrink-0" />
                 )}
               </button>
             </div>
           </div>
 
           {/* Trust Highlights */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 sm:gap-6 pt-6 border-t border-slate-100 w-full max-w-3xl text-left">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 sm:gap-6 pt-6 border-t border-slate-800/80 w-full max-w-3xl text-left">
             <div className="flex items-center gap-2.5">
-              <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0" />
-              <span className="text-xs sm:text-sm font-semibold text-slate-800">100% Tax Compliant</span>
+              <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+              <span className="text-xs sm:text-sm font-semibold text-slate-300">100% Tax Compliant</span>
             </div>
             <div className="flex items-center gap-2.5">
-              <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0" />
-              <span className="text-xs sm:text-sm font-semibold text-slate-800">Sec 44ADA &amp; 44AD</span>
+              <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+              <span className="text-xs sm:text-sm font-semibold text-slate-300">Sec 44ADA &amp; 44AD</span>
             </div>
             <div className="flex items-center gap-2.5">
-              <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0" />
-              <span className="text-xs sm:text-sm font-semibold text-slate-800">GST 2B vs 3B Auto-Match</span>
+              <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+              <span className="text-xs sm:text-sm font-semibold text-slate-300">GST 2B vs 3B Auto-Match</span>
             </div>
             <div className="flex items-center gap-2.5">
-              <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0" />
-              <span className="text-xs sm:text-sm font-semibold text-slate-800">ICAI Certified CAs</span>
+              <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+              <span className="text-xs sm:text-sm font-semibold text-slate-300">ICAI Certified CAs</span>
             </div>
           </div>
         </div>
       </section>
 
       {/* 3. PERSONAS SECTION */}
-      <section id="personas" className="py-20 bg-slate-50 border-y border-slate-200/80 px-4 sm:px-6 lg:px-8">
-        <div className="max-w-6xl mx-auto">
+      <section
+        id="personas"
+        className="relative py-20 bg-slate-950 border-y border-slate-800/80 px-4 sm:px-6 lg:px-8 overflow-hidden"
+      >
+        {/* Animated Background Video */}
+        <div className="absolute inset-0 z-0 overflow-hidden pointer-events-none select-none">
+          <video
+            autoPlay
+            loop
+            muted
+            playsInline
+            preload="auto"
+            aria-hidden="true"
+            tabIndex={-1}
+            className="w-full h-full object-cover opacity-60 sm:opacity-75"
+            src="https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260629_021419_291eb2af-5ed4-45a0-a1d6-3ef58f4bca0b.mp4"
+          >
+            <source
+              src="https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260629_021419_291eb2af-5ed4-45a0-a1d6-3ef58f4bca0b.mp4"
+              type="video/mp4"
+            />
+            <track kind="captions" src="data:text/vtt,WEBVTT" label="No audio" default />
+          </video>
+          {/* Refined gradient overlay to preserve contrast while highlighting the luminous motion */}
+          <div className="absolute inset-0 bg-slate-950/60" />
+          <div className="absolute inset-0 bg-gradient-to-b from-slate-950 via-transparent to-slate-950" />
+        </div>
+
+        <div className="relative z-10 max-w-6xl mx-auto">
           <div className="text-center max-w-3xl mx-auto mb-12">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-100 text-blue-800 text-xs font-semibold mb-3">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-500/20 text-blue-300 border border-blue-400/30 text-xs font-semibold mb-3 backdrop-blur-xs">
               <Compass className="w-3.5 h-3.5" />
               <span>Tailored Operating Models</span>
             </div>
-            <h2 className="text-3xl sm:text-4xl font-bold tracking-tight text-slate-900 mb-4">
+            <h2 className="text-3xl sm:text-4xl font-bold tracking-tight text-white mb-4">
               Designed specifically for your business structure.
             </h2>
-            <p className="text-slate-600 text-base sm:text-lg">
+            <p className="text-slate-300 text-base sm:text-lg">
               Whether you are an individual consultant declaring 50% presumptive income or an MSME navigating
               the 45-day payment rule, Finaura configures itself to your exact tax rules.
             </p>
@@ -804,11 +847,11 @@ export const PublicLandingView: React.FC<PublicLandingProps> = ({
                   onClick={() => setSelectedPersona(tab.id)}
                   className={`inline-flex items-center gap-2 px-5 py-3 rounded-2xl text-sm font-semibold transition-all cursor-pointer ${
                     isSelected
-                      ? 'bg-blue-600 text-white shadow-md scale-102'
-                      : 'bg-white text-slate-700 hover:bg-slate-100 border border-slate-200'
+                      ? 'bg-blue-600 text-white shadow-lg shadow-blue-500/30 scale-102'
+                      : 'bg-slate-900/80 backdrop-blur-md text-slate-300 hover:bg-slate-800 hover:text-white border border-slate-700/80'
                   }`}
                 >
-                  <Icon className={`w-4 h-4 ${isSelected ? 'text-white' : 'text-slate-500'}`} />
+                  <Icon className={`w-4 h-4 ${isSelected ? 'text-white' : 'text-slate-400'}`} />
                   <span>{tab.label}</span>
                 </button>
               );
@@ -816,7 +859,7 @@ export const PublicLandingView: React.FC<PublicLandingProps> = ({
           </div>
 
           {/* Selected Persona Showcase Card */}
-          <div className="bg-white rounded-3xl border border-slate-200 p-6 sm:p-10 shadow-sm transition-all">
+          <div className="bg-white/95 backdrop-blur-md rounded-3xl border border-white/40 p-6 sm:p-10 shadow-2xl transition-all">
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
               {/* Left Column: Details & Key Features */}
               <div className="lg:col-span-7 space-y-6">

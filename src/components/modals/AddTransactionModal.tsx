@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { X, CheckCircle2, ArrowRight, ArrowLeft, Plus, IndianRupee, ShieldCheck, Tag, Building2, Calendar } from 'lucide-react';
+import { X, CheckCircle2, ArrowRight, ArrowLeft, Plus, IndianRupee, ShieldCheck, Tag, Building2, Calendar, AlertCircle } from 'lucide-react';
 import { Transaction } from '../../types';
 
 interface AddTransactionModalProps {
@@ -23,6 +23,7 @@ export const AddTransactionModal: React.FC<AddTransactionModalProps> = ({
   const [taxDeductible, setTaxDeductible] = useState<boolean>(true);
   const [gstEligible, setGstEligible] = useState<boolean>(true);
   const [gstin, setGstin] = useState<string>('');
+  const [stepErrors, setStepErrors] = useState<string[]>([]);
 
   // Keep input blank on modal open so the user can enter their own input without defaults
   useEffect(() => {
@@ -31,22 +32,65 @@ export const AddTransactionModal: React.FC<AddTransactionModalProps> = ({
       setVendor('');
       setDescription('');
       setGstin('');
+      setStepErrors([]);
       setStep(1);
     }
   }, [isOpen]);
 
   if (!isOpen) return null;
 
+  const validateCurrentStep = (currentStep: number): boolean => {
+    const errors: string[] = [];
+
+    if (currentStep === 1) {
+      const parsedAmount = parseFloat(amount);
+      if (!amount || amount.trim() === '') {
+        errors.push('Transaction amount is mandatory and cannot be empty.');
+      } else if (isNaN(parsedAmount) || parsedAmount <= 0) {
+        errors.push('Transaction amount must be strictly greater than ₹0 (0 is not permitted).');
+      }
+      if (!date) {
+        errors.push('Transaction date is mandatory.');
+      }
+    }
+
+    if (currentStep === 2) {
+      if (!vendor.trim()) {
+        errors.push(type === 'debit' ? 'Vendor / Payee Name is mandatory.' : 'Client / Payer Name is mandatory.');
+      }
+      if (!description.trim()) {
+        errors.push('Transaction description / business purpose is mandatory.');
+      }
+      if (gstin.trim() && !/^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$/i.test(gstin.trim())) {
+        errors.push('Vendor GSTIN must follow the valid 15-character Indian GST format (e.g. 27AAACA1234J1Z5).');
+      }
+    }
+
+    setStepErrors(errors);
+    return errors.length === 0;
+  };
+
+  const handleContinue = () => {
+    if (validateCurrentStep(step)) {
+      setStepErrors([]);
+      setStep((s) => (s + 1) as any);
+    }
+  };
+
   const handleComplete = () => {
-    const parsedAmount = parseFloat(amount) || 0;
-    if (parsedAmount <= 0) return;
+    if (!validateCurrentStep(1) || !validateCurrentStep(2)) {
+      return;
+    }
+
+    const parsedAmount = parseFloat(amount);
+    if (isNaN(parsedAmount) || parsedAmount <= 0) return;
 
     onSave({
       id: `tx-${Date.now()}`,
       amount: parsedAmount,
       type,
-      vendor: vendor.trim() || (type === 'credit' ? 'Customer Payment' : 'Vendor Payment'),
-      description: description.trim() || `${category} transaction`,
+      vendor: vendor.trim(),
+      description: description.trim(),
       date: date || new Date().toISOString().split('T')[0],
       suggestedCategory: category,
       userCategory: category,
@@ -61,6 +105,7 @@ export const AddTransactionModal: React.FC<AddTransactionModalProps> = ({
     setVendor('');
     setDescription('');
     setGstin('');
+    setStepErrors([]);
     setStep(1);
     onClose();
   };
@@ -93,19 +138,34 @@ export const AddTransactionModal: React.FC<AddTransactionModalProps> = ({
           />
         </div>
 
+        {/* Validation Errors Box */}
+        {stepErrors.length > 0 && (
+          <div className="mx-6 mt-4 p-3 bg-rose-50 border border-rose-200 rounded-xl text-xs text-rose-800 space-y-1">
+            <div className="flex items-center gap-1.5 font-bold text-rose-900">
+              <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+              <span>Please resolve the following required fields:</span>
+            </div>
+            <ul className="list-disc pl-5 space-y-0.5">
+              {stepErrors.map((err, i) => (
+                <li key={i}>{err}</li>
+              ))}
+            </ul>
+          </div>
+        )}
+
         {/* Step Content */}
         <div className="p-6">
           {step === 1 && (
             <div className="space-y-4">
               <div className="text-center py-2">
                 <label className="text-xs font-semibold text-slate-500 uppercase tracking-wider block mb-2">
-                  Transaction Type & Amount
+                  Transaction Type & Amount <span className="text-rose-500">*</span>
                 </label>
                 <div className="flex justify-center gap-2 mb-4">
                   <button
                     type="button"
                     onClick={() => setType('debit')}
-                    className={`px-4 py-2 rounded-xl text-xs font-bold border transition-all ${
+                    className={`px-4 py-2 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
                       type === 'debit'
                         ? 'bg-rose-50 border-rose-300 text-rose-700 shadow-2xs'
                         : 'bg-slate-50 border-slate-200 text-slate-600'
@@ -116,7 +176,7 @@ export const AddTransactionModal: React.FC<AddTransactionModalProps> = ({
                   <button
                     type="button"
                     onClick={() => setType('credit')}
-                    className={`px-4 py-2 rounded-xl text-xs font-bold border transition-all ${
+                    className={`px-4 py-2 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
                       type === 'credit'
                         ? 'bg-emerald-50 border-emerald-300 text-emerald-700 shadow-2xs'
                         : 'bg-slate-50 border-slate-200 text-slate-600'
@@ -132,23 +192,41 @@ export const AddTransactionModal: React.FC<AddTransactionModalProps> = ({
                   <input
                     id="transaction-amount-input"
                     type="number"
-                    min="0"
+                    required
+                    min="0.01"
                     step="any"
                     value={amount}
-                    onChange={(e) => setAmount(e.target.value)}
-                    placeholder=""
+                    onChange={(e) => {
+                      setAmount(e.target.value);
+                      if (stepErrors.length > 0) setStepErrors([]);
+                    }}
+                    placeholder="Enter amount..."
                     autoFocus
-                    className="w-full pl-10 pr-4 py-3 text-3xl font-extrabold text-slate-900 border border-slate-300 rounded-xl focus:ring-2 focus:ring-emerald-500 focus:outline-none text-center bg-white"
+                    className={`w-full pl-10 pr-4 py-3 text-3xl font-extrabold text-slate-900 border rounded-xl focus:ring-2 focus:ring-emerald-500 focus:outline-none text-center bg-white ${
+                      (!amount || parseFloat(amount) <= 0) && stepErrors.length > 0
+                        ? 'border-rose-400 bg-rose-50/20'
+                        : 'border-slate-300'
+                    }`}
                   />
                 </div>
+                <span className="text-[11px] text-slate-500 mt-1 block">
+                  Mandatory field • Must be greater than ₹0 (Default 0 is prohibited)
+                </span>
               </div>
 
               <div>
-                <label className="text-xs font-bold text-slate-700 mb-1 block">Transaction Date</label>
+                <label className="text-xs font-bold text-slate-700 mb-1 flex items-center gap-1">
+                  <span>Transaction Date</span>
+                  <span className="text-rose-500">*</span>
+                </label>
                 <input
                   type="date"
+                  required
                   value={date}
-                  onChange={(e) => setDate(e.target.value)}
+                  onChange={(e) => {
+                    setDate(e.target.value);
+                    if (stepErrors.length > 0) setStepErrors([]);
+                  }}
                   className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500"
                 />
               </div>
@@ -158,26 +236,42 @@ export const AddTransactionModal: React.FC<AddTransactionModalProps> = ({
           {step === 2 && (
             <div className="space-y-4">
               <div>
-                <label className="text-xs font-bold text-slate-700 mb-1 block">
-                  {type === 'debit' ? 'Vendor / Payee Name' : 'Client / Payer Name'}
+                <label className="text-xs font-bold text-slate-700 mb-1 flex items-center gap-1">
+                  <span>{type === 'debit' ? 'Vendor / Payee Name' : 'Client / Payer Name'}</span>
+                  <span className="text-rose-500">*</span>
                 </label>
                 <input
                   type="text"
+                  required
                   value={vendor}
-                  onChange={(e) => setVendor(e.target.value)}
+                  onChange={(e) => {
+                    setVendor(e.target.value);
+                    if (stepErrors.length > 0) setStepErrors([]);
+                  }}
                   placeholder="e.g. AWS Cloud Services, Google Workspace, Zeta Corp"
-                  className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                  className={`w-full px-3.5 py-2.5 bg-slate-50 border rounded-xl text-sm font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500 ${
+                    !vendor.trim() && stepErrors.length > 0 ? 'border-rose-400 bg-rose-50/20' : 'border-slate-200'
+                  }`}
                 />
               </div>
 
               <div>
-                <label className="text-xs font-bold text-slate-700 mb-1 block">Description / Purpose</label>
+                <label className="text-xs font-bold text-slate-700 mb-1 flex items-center gap-1">
+                  <span>Description / Purpose</span>
+                  <span className="text-rose-500">*</span>
+                </label>
                 <textarea
                   rows={3}
+                  required
                   value={description}
-                  onChange={(e) => setDescription(e.target.value)}
-                  placeholder="Describe goods, services or contractual scope..."
-                  className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                  onChange={(e) => {
+                    setDescription(e.target.value);
+                    if (stepErrors.length > 0) setStepErrors([]);
+                  }}
+                  placeholder="Describe goods, services or contractual scope (Required)..."
+                  className={`w-full px-3.5 py-2.5 bg-slate-50 border rounded-xl text-sm font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500 ${
+                    !description.trim() && stepErrors.length > 0 ? 'border-rose-400 bg-rose-50/20' : 'border-slate-200'
+                  }`}
                 />
               </div>
 
@@ -186,7 +280,10 @@ export const AddTransactionModal: React.FC<AddTransactionModalProps> = ({
                 <input
                   type="text"
                   value={gstin}
-                  onChange={(e) => setGstin(e.target.value)}
+                  onChange={(e) => {
+                    setGstin(e.target.value);
+                    if (stepErrors.length > 0) setStepErrors([]);
+                  }}
                   placeholder="e.g. 27AAACA1234J1Z5"
                   className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-mono uppercase focus:outline-none focus:ring-2 focus:ring-emerald-500"
                 />
@@ -284,8 +381,11 @@ export const AddTransactionModal: React.FC<AddTransactionModalProps> = ({
           {step > 1 ? (
             <button
               type="button"
-              onClick={() => setStep((s) => (s - 1) as any)}
-              className="px-3.5 py-2 text-xs font-bold text-slate-700 bg-white border border-slate-300 rounded-xl hover:bg-slate-50 flex items-center gap-1"
+              onClick={() => {
+                setStepErrors([]);
+                setStep((s) => (s - 1) as any);
+              }}
+              className="px-3.5 py-2 text-xs font-bold text-slate-700 bg-white border border-slate-300 rounded-xl hover:bg-slate-50 flex items-center gap-1 cursor-pointer"
             >
               <ArrowLeft className="w-3.5 h-3.5" /> Back
             </button>
@@ -293,7 +393,7 @@ export const AddTransactionModal: React.FC<AddTransactionModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="px-3.5 py-2 text-xs font-bold text-slate-600 hover:text-slate-900"
+              className="px-3.5 py-2 text-xs font-bold text-slate-600 hover:text-slate-900 cursor-pointer"
             >
               Cancel
             </button>
@@ -302,7 +402,7 @@ export const AddTransactionModal: React.FC<AddTransactionModalProps> = ({
           {step < 4 ? (
             <button
               type="button"
-              onClick={() => setStep((s) => (s + 1) as any)}
+              onClick={handleContinue}
               className="px-4 py-2 text-xs font-bold text-white bg-slate-900 hover:bg-slate-800 rounded-xl flex items-center gap-1.5 shadow-2xs cursor-pointer"
             >
               Continue <ArrowRight className="w-3.5 h-3.5" />

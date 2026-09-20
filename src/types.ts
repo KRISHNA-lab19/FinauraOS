@@ -32,11 +32,13 @@ export interface BankDetails {
 
 export interface BusinessProfile {
   businessName: string;
+  name?: string;
   businessType: BusinessType;
   industry: string;
   state: string;
   gstStatus: GSTStatus;
   gstin?: string;
+  pan?: string;
   persona: UserPersona;
   turnoverRange: string;
   incorporationYear: string;
@@ -154,6 +156,13 @@ export interface Transaction {
   whatHappensNext?: string;
   taxDeductible?: boolean;
   gstEligible?: boolean;
+  sourceFileName?: string;
+  sourceDocumentId?: string;
+  bankName?: string;
+  accountNumberMasked?: string;
+  statementPeriod?: string;
+  fileChecksum?: string;
+  fileBufferId?: string;
 }
 
 export interface InvoiceItem {

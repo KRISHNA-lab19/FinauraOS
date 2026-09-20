@@ -163,9 +163,14 @@ export const UploadDocumentModal: React.FC<UploadDocumentModalProps> = ({
   };
 
   const handleSave = () => {
+    if (!fileName.trim()) {
+      setUploadError('Document Display Name is mandatory and cannot be empty.');
+      return;
+    }
+
     const docData: DocumentItem = {
       id: `doc-${Date.now()}`,
-      name: fileName || `Statement_${Date.now().toString().slice(-4)}.pdf`,
+      name: fileName.trim(),
       category: fileCategory,
       period: `FY ${new Date().getFullYear()}-${(new Date().getFullYear() + 1).toString().slice(2)}`,
       status: 'verified',
@@ -320,12 +325,21 @@ export const UploadDocumentModal: React.FC<UploadDocumentModalProps> = ({
               </div>
 
               <div>
-                <label className="text-xs font-bold text-slate-700 mb-1 block">Document Display Name</label>
+                <label className="text-xs font-bold text-slate-700 mb-1 flex items-center gap-1">
+                  <span>Document Display Name</span>
+                  <span className="text-rose-500">*</span>
+                </label>
                 <input
                   type="text"
+                  required
                   value={fileName}
-                  onChange={(e) => setFileName(e.target.value)}
-                  className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                  onChange={(e) => {
+                    setFileName(e.target.value);
+                    if (uploadError) setUploadError(null);
+                  }}
+                  className={`w-full px-3.5 py-2.5 bg-slate-50 border rounded-xl text-sm font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500 ${
+                    !fileName.trim() && uploadError ? 'border-rose-400 bg-rose-50/20' : 'border-slate-200'
+                  }`}
                 />
               </div>
 

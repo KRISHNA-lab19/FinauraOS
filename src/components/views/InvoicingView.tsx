@@ -30,6 +30,7 @@ import {
   Mail,
   Share2,
   Paperclip,
+  AlertCircle,
 } from 'lucide-react';
 import { Invoice, InvoiceItem, NavTab, BusinessProfile, UserAccount, BankDetails } from '../../types';
 import { NextBestAction } from '../NextBestAction';
@@ -155,12 +156,13 @@ export const InvoicingView: React.FC<InvoicingViewProps> = ({
   const [clientEmail, setClientEmail] = useState('');
   const [clientGstin, setClientGstin] = useState('');
   const [items, setItems] = useState<InvoiceItem[]>([
-    { description: '', quantity: 1, rate: 0, gstRate: 18, amount: 0 },
+    { description: '', quantity: 1, rate: '' as unknown as number, gstRate: 18, amount: 0 },
   ]);
   const [dueDate, setDueDate] = useState(defaultDueDate);
+  const [step3Error, setStep3Error] = useState<string | null>(null);
 
-  const subtotal = (items || []).reduce((acc, item) => acc + (item?.quantity || 0) * (item?.rate || 0), 0);
-  const gstTotal = (items || []).reduce((acc, item) => acc + ((item?.quantity || 0) * (item?.rate || 0) * (item?.gstRate || 0)) / 100, 0);
+  const subtotal = (items || []).reduce((acc, item) => acc + (Number(item?.quantity) || 0) * (Number(item?.rate) || 0), 0);
+  const gstTotal = (items || []).reduce((acc, item) => acc + ((Number(item?.quantity) || 0) * (Number(item?.rate) || 0) * (item?.gstRate || 0)) / 100, 0);
   const totalAmount = subtotal + gstTotal;
 
   // Construct current working invoice object
@@ -263,8 +265,9 @@ export const InvoicingView: React.FC<InvoicingViewProps> = ({
     setClientName('');
     setClientEmail('');
     setClientGstin('');
-    setItems([{ description: '', quantity: 1, rate: 0, gstRate: 18, amount: 0 }]);
+    setItems([{ description: '', quantity: 1, rate: '' as unknown as number, gstRate: 18, amount: 0 }]);
     setDueDate(defaultDueDate);
+    setStep3Error(null);
     setCurrentStep(1);
     setIsCreating(true);
   };
@@ -833,18 +836,43 @@ export const InvoicingView: React.FC<InvoicingViewProps> = ({
                       />
                     </div>
                     <div>
-                      <label className="font-semibold text-slate-900 block mb-1">Rate (₹)</label>
+                      <div className="flex items-center justify-between mb-1">
+                        <label className="font-semibold text-slate-900 flex items-center gap-1">
+                          <span>Rate (₹)</span>
+                          <span className="text-rose-500 font-bold" title="Mandatory field">*</span>
+                        </label>
+                        <span className="text-[10px] font-bold text-rose-600 bg-rose-50 px-1.5 py-0.5 rounded border border-rose-200">
+                          Mandatory
+                        </span>
+                      </div>
                       <input
                         type="number"
-                        min="0"
-                        value={item.rate}
+                        min="1"
+                        step="any"
+                        required
+                        aria-required="true"
+                        placeholder="Enter unit rate (mandatory)"
+                        value={item.rate === 0 || !item.rate ? '' : item.rate}
                         onChange={(e) => {
+                          const val = e.target.value;
                           const updated = [...items];
-                          updated[idx].rate = Math.max(0, Number(e.target.value));
+                          updated[idx].rate = val === '' ? ('' as unknown as number) : Math.max(0, Number(val));
                           setItems(updated);
+                          if (step3Error && val && Number(val) > 0) {
+                            setStep3Error(null);
+                          }
                         }}
-                        className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg font-geist font-bold text-xs"
+                        className={`w-full px-3 py-2 bg-white border rounded-lg font-geist font-bold text-xs transition-all outline-none ${
+                          !item.rate || Number(item.rate) <= 0
+                            ? 'border-rose-400 focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20 bg-rose-50/10 placeholder:text-slate-400 placeholder:font-normal'
+                            : 'border-slate-300 focus:border-slate-900 focus:ring-2 focus:ring-slate-900/10'
+                        }`}
                       />
+                      {(!item.rate || Number(item.rate) <= 0) && (
+                        <span className="text-[10px] text-rose-600 font-medium block mt-1">
+                          Rate is mandatory to calculate invoice totals
+                        </span>
+                      )}
                     </div>
                     <div>
                       <label className="font-semibold text-slate-900 block mb-1">GST Slab</label>
@@ -915,6 +943,13 @@ export const InvoicingView: React.FC<InvoicingViewProps> = ({
                 </div>
               </div>
 
+              {step3Error && (
+                <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-rose-800 text-xs flex items-center gap-2 animate-in fade-in">
+                  <AlertCircle className="w-4 h-4 shrink-0 text-rose-600" />
+                  <span className="font-semibold">{step3Error}</span>
+                </div>
+              )}
+
               <div className="pt-4 flex justify-between items-center">
                 <button
                   type="button"
@@ -926,7 +961,15 @@ export const InvoicingView: React.FC<InvoicingViewProps> = ({
                 </button>
                 <button
                   type="button"
-                  onClick={() => setCurrentStep(4)}
+                  onClick={() => {
+                    const hasInvalidRate = items.some((item) => !item.rate || Number(item.rate) <= 0);
+                    if (hasInvalidRate) {
+                      setStep3Error('Please enter a valid rate for all line items before proceeding (mandatory).');
+                      return;
+                    }
+                    setStep3Error(null);
+                    setCurrentStep(4);
+                  }}
                   className="bg-slate-900 text-white hover:bg-slate-800 font-semibold text-xs py-2.5 px-6 rounded-xl flex items-center gap-1.5 shadow-sm cursor-pointer"
                 >
                   <span>Next: Review &amp; UPI QR Code</span>
@@ -1021,11 +1064,11 @@ export const InvoicingView: React.FC<InvoicingViewProps> = ({
                         <div className="flex-1 pr-2">
                           <span className="font-medium text-slate-900 block">{item.description}</span>
                           <span className="text-[11px] text-slate-500">
-                            Qty: {item.quantity} × ₹{item.rate.toLocaleString('en-IN')} (GST {item.gstRate}%)
+                            Qty: {item.quantity} × ₹{Number(item.rate || 0).toLocaleString('en-IN')} (GST {item.gstRate}%)
                           </span>
                         </div>
                         <span className="font-geist font-bold text-slate-900 text-sm">
-                          ₹{(item.quantity * item.rate).toLocaleString('en-IN')}
+                          ₹{(item.quantity * (Number(item.rate) || 0)).toLocaleString('en-IN')}
                         </span>
                       </div>
                     ))}

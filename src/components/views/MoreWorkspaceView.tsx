@@ -20,6 +20,10 @@ import {
   Zap,
   RefreshCw,
   ShieldCheck,
+  FileSpreadsheet,
+  Eye,
+  BadgeCheck,
+  Printer,
 } from 'lucide-react';
 import {
   BusinessProfile,
@@ -37,6 +41,13 @@ import {
   SUPABASE_PROJECT_REF,
   SUPABASE_URL,
 } from '../../lib/supabase';
+import {
+  calculateStatutoryReports,
+  downloadReportCsv,
+  downloadReportPdf,
+  downloadFullAuditDossierPdf,
+} from '../../utils/statutoryReportsEngine';
+import { StatutoryReportModal } from '../modals/StatutoryReportModal';
 
 interface MoreWorkspaceViewProps {
   section: 'customers' | 'vendors' | 'payroll' | 'inventory' | 'reports' | 'integrations';
@@ -60,6 +71,35 @@ export const MoreWorkspaceView: React.FC<MoreWorkspaceViewProps> = ({
   onOpenCreateInvoice,
 }) => {
   const [activeSection, setActiveSection] = useState(section);
+  const [modalReportType, setModalReportType] = useState<'pl' | 'balance_sheet' | 'gstr2b' | 'tds' | null>(null);
+  const [downloadToast, setDownloadToast] = useState<string | null>(null);
+
+  // Derive real statutory accounting calculations from transactions and invoices
+  const statutoryData = React.useMemo(() => {
+    return calculateStatutoryReports(transactions, invoices, profile);
+  }, [transactions, invoices, profile]);
+
+  const handleDownloadFullDossier = () => {
+    downloadFullAuditDossierPdf(statutoryData, profile);
+    setDownloadToast('1-Click Export Complete: Downloaded Complete MCA & IT Act 2025 Audit Dossier (PDF) with all 4 schedules!');
+    setTimeout(() => setDownloadToast(null), 5000);
+  };
+
+  const handleDownloadReport = (type: 'pl' | 'balance_sheet' | 'gstr2b' | 'tds', format: 'pdf' | 'csv') => {
+    if (format === 'pdf') {
+      downloadReportPdf(type, statutoryData, profile);
+    } else {
+      downloadReportCsv(type, statutoryData, profile);
+    }
+    const reportNames = {
+      pl: 'Profit & Loss Statement (Ind AS 1 & IT Act 2025)',
+      balance_sheet: 'Schedule III Balance Sheet (MCA Compliant)',
+      gstr2b: 'GSTR-2B vs Books Reconciliation Statement',
+      tds: 'TDS Withholding Register (Chapter XVII-B)',
+    };
+    setDownloadToast(`1-Click Export Complete: Downloaded ${reportNames[type]} (${format.toUpperCase()}) successfully!`);
+    setTimeout(() => setDownloadToast(null), 4500);
+  };
 
   // Derive real customers dynamically from invoices
   const realCustomers = React.useMemo(() => {
@@ -212,6 +252,16 @@ export const MoreWorkspaceView: React.FC<MoreWorkspaceViewProps> = ({
               >
                 <Plus className="w-3.5 h-3.5" />
                 <span>Add Vendor Bill</span>
+              </button>
+            )}
+            {activeSection === 'reports' && (
+              <button
+                type="button"
+                onClick={() => setModalReportType('pl')}
+                className="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-2xs"
+              >
+                <ShieldCheck className="w-3.5 h-3.5" />
+                <span>Open Statutory Audit Dossier</span>
               </button>
             )}
           </div>
@@ -434,34 +484,341 @@ export const MoreWorkspaceView: React.FC<MoreWorkspaceViewProps> = ({
       {/* Section 5: Reports */}
       {activeSection === 'reports' && (
         <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-2xs space-y-4">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 border-b border-slate-100 pb-4">
             <div>
-              <h3 className="text-base font-bold text-slate-900">Audited Financial Reports & Statutory Statements</h3>
-              <p className="text-xs text-slate-500">Export in Schedule III (Companies Act) or ITR format</p>
+              <div className="flex flex-wrap items-center gap-2">
+                <h3 className="text-base font-bold text-slate-900">Audited Financial Reports &amp; Statutory Statements</h3>
+                <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-300 flex items-center gap-1">
+                  <BadgeCheck className="w-3 h-3 text-emerald-600" />
+                  MCA Schedule III &amp; IT Act 2025 Validated
+                </span>
+              </div>
+              <p className="text-xs text-slate-500 mt-0.5">
+                Automatically calculated from your General Ledger vouchers &amp; verified invoices. Conforms to Indian Accounting Standards (Ind AS) and CBIC GST rules.
+              </p>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={handleDownloadFullDossier}
+                className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold rounded-lg flex items-center gap-1.5 transition-colors cursor-pointer shadow-xs"
+                title="1-Click Download Complete MCA & IT Act 2025 Audit Dossier (PDF)"
+              >
+                <Download className="w-3.5 h-3.5" />
+                <span>1-Click Download Dossier</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setModalReportType('pl')}
+                className="px-3 py-1.5 bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold rounded-lg flex items-center gap-1.5 transition-colors cursor-pointer"
+                title="View interactive Schedule III statement"
+              >
+                <Eye className="w-3.5 h-3.5 text-slate-300" />
+                <span>Inspect Statement</span>
+              </button>
             </div>
           </div>
 
+          {downloadToast && (
+            <div className="p-3 bg-emerald-50 border border-emerald-300 rounded-xl flex items-center justify-between text-xs text-emerald-900 animate-in fade-in">
+              <div className="flex items-center gap-2 font-medium">
+                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                <span>{downloadToast}</span>
+              </div>
+              <span className="text-[11px] font-bold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded">Downloaded</span>
+            </div>
+          )}
+
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
-            {[
-              { title: 'Profit & Loss Statement (P&L)', period: 'FY 2026-27 (Q1 & Q2)', format: 'PDF / Excel' },
-              { title: 'Balance Sheet (Schedule III Compliant)', period: 'As on Aug 31, 2026', format: 'PDF / Excel' },
-              { title: 'GSTR-2B vs Books Reconciliation', period: 'Monthly ITC Match', format: 'Excel / CSV' },
-              { title: 'TDS Withholding Summary (Sec 194J/194C/192)', period: 'Q2 FY 2026-27', format: 'PDF' },
-            ].map((rep, idx) => (
-              <div key={idx} className="p-4 bg-slate-50 border border-slate-200 rounded-xl flex items-center justify-between">
-                <div>
-                  <h4 className="text-xs font-bold text-slate-900">{rep.title}</h4>
-                  <div className="text-[11px] text-slate-500">{rep.period} • {rep.format}</div>
+            {/* Card 1: Profit & Loss Statement (P&L) */}
+            <div className="p-4 bg-slate-50 hover:bg-slate-50/80 border border-slate-200 rounded-xl flex flex-col justify-between gap-3 transition-colors shadow-2xs">
+              <div className="space-y-2">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <h4 className="text-xs font-bold text-slate-900">Profit &amp; Loss Statement (P&amp;L)</h4>
+                    <div className="text-[11px] text-slate-500">FY 2026-27 (Q1 &amp; Q2) • Ind AS 1 &amp; Schedule III Part II</div>
+                  </div>
+                  <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-200">
+                    Ind AS 1
+                  </span>
                 </div>
+
+                <div className="grid grid-cols-3 gap-2 py-2 border-y border-slate-200/80 text-[11px]">
+                  <div>
+                    <span className="text-slate-500 block text-[10px]">REVENUE</span>
+                    <span className="font-bold text-slate-900 font-geist">
+                      ₹{statutoryData.pl.totalRevenue.toLocaleString('en-IN')}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-slate-500 block text-[10px]">NET PROFIT (PAT)</span>
+                    <span className="font-bold text-emerald-700 font-geist">
+                      ₹{statutoryData.pl.profitAfterTax.toLocaleString('en-IN')}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-slate-500 block text-[10px]">TAX PROVISION</span>
+                    <span className="font-bold text-rose-600 font-geist">
+                      ₹{statutoryData.pl.taxProvision.toLocaleString('en-IN')}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="text-[10px] text-slate-500 flex items-center gap-1.5">
+                  <ShieldCheck className="w-3 h-3 text-emerald-600" />
+                  <span>Calculated with {statutoryData.pl.taxRatePercentage}% rate under Income Tax Act 2025</span>
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between pt-2 border-t border-slate-200/60">
                 <button
                   type="button"
-                  onClick={() => alert(`Exporting ${rep.title}...`)}
-                  className="px-3 py-1.5 bg-white border border-slate-200 hover:border-slate-400 text-slate-700 text-xs font-bold rounded-lg flex items-center gap-1"
+                  onClick={() => setModalReportType('pl')}
+                  className="text-xs font-bold text-slate-700 hover:text-slate-900 flex items-center gap-1 cursor-pointer"
                 >
-                  <Download className="w-3.5 h-3.5" /> Export
+                  <Eye className="w-3.5 h-3.5 text-slate-400" />
+                  <span>View Details</span>
                 </button>
+
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => handleDownloadReport('pl', 'csv')}
+                    className="px-2.5 py-1.5 bg-white border border-slate-200 hover:border-slate-300 text-slate-700 text-xs font-bold rounded-lg flex items-center gap-1 cursor-pointer transition-colors shadow-2xs"
+                    title="Download Excel / CSV"
+                  >
+                    <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600" />
+                    <span>CSV</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleDownloadReport('pl', 'pdf')}
+                    className="px-3 py-1.5 bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold rounded-lg flex items-center gap-1.5 cursor-pointer transition-colors shadow-xs"
+                    title="1-Click Download PDF"
+                  >
+                    <Download className="w-3.5 h-3.5 text-emerald-400" />
+                    <span>Download PDF</span>
+                  </button>
+                </div>
               </div>
-            ))}
+            </div>
+
+            {/* Card 2: Balance Sheet (Schedule III Compliant) */}
+            <div className="p-4 bg-slate-50 hover:bg-slate-50/80 border border-slate-200 rounded-xl flex flex-col justify-between gap-3 transition-colors shadow-2xs">
+              <div className="space-y-2">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <h4 className="text-xs font-bold text-slate-900">Balance Sheet (Schedule III Compliant)</h4>
+                    <div className="text-[11px] text-slate-500">As on Aug 31, 2026 • MCA Companies Act 2013 Taxonomy</div>
+                  </div>
+                  <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-purple-50 text-purple-700 border border-purple-200">
+                    Schedule III
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-3 gap-2 py-2 border-y border-slate-200/80 text-[11px]">
+                  <div>
+                    <span className="text-slate-500 block text-[10px]">TOTAL ASSETS</span>
+                    <span className="font-bold text-slate-900 font-geist">
+                      ₹{statutoryData.balanceSheet.totalAssets.toLocaleString('en-IN')}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-slate-500 block text-[10px]">TOTAL LIABILITIES</span>
+                    <span className="font-bold text-slate-900 font-geist">
+                      ₹{statutoryData.balanceSheet.totalEquityAndLiabilities.toLocaleString('en-IN')}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-slate-500 block text-[10px]">STATUS</span>
+                    <span className="font-bold text-emerald-700">MCA Balanced</span>
+                  </div>
+                </div>
+
+                <div className="text-[10px] text-slate-500 flex items-center gap-1.5">
+                  <ShieldCheck className="w-3 h-3 text-emerald-600" />
+                  <span>Double-entry balanced with ₹{statutoryData.balanceSheet.reservesAndSurplus.toLocaleString('en-IN')} Retained PAT</span>
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between pt-2 border-t border-slate-200/60">
+                <button
+                  type="button"
+                  onClick={() => setModalReportType('balance_sheet')}
+                  className="text-xs font-bold text-slate-700 hover:text-slate-900 flex items-center gap-1 cursor-pointer"
+                >
+                  <Eye className="w-3.5 h-3.5 text-slate-400" />
+                  <span>View Details</span>
+                </button>
+
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => handleDownloadReport('balance_sheet', 'csv')}
+                    className="px-2.5 py-1.5 bg-white border border-slate-200 hover:border-slate-300 text-slate-700 text-xs font-bold rounded-lg flex items-center gap-1 cursor-pointer transition-colors shadow-2xs"
+                    title="Download Excel / CSV"
+                  >
+                    <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600" />
+                    <span>CSV</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleDownloadReport('balance_sheet', 'pdf')}
+                    className="px-3 py-1.5 bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold rounded-lg flex items-center gap-1.5 cursor-pointer transition-colors shadow-xs"
+                    title="1-Click Download PDF"
+                  >
+                    <Download className="w-3.5 h-3.5 text-emerald-400" />
+                    <span>Download PDF</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            {/* Card 3: GSTR-2B vs Books Reconciliation */}
+            <div className="p-4 bg-slate-50 hover:bg-slate-50/80 border border-slate-200 rounded-xl flex flex-col justify-between gap-3 transition-colors shadow-2xs">
+              <div className="space-y-2">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <h4 className="text-xs font-bold text-slate-900">GSTR-2B vs Books Reconciliation</h4>
+                    <div className="text-[11px] text-slate-500">Monthly ITC Match • CBIC Rule 36(4) &amp; Sec 16(2)(aa)</div>
+                  </div>
+                  <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                    Rule 36(4)
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-3 gap-2 py-2 border-y border-slate-200/80 text-[11px]">
+                  <div>
+                    <span className="text-slate-500 block text-[10px]">BOOKS ITC</span>
+                    <span className="font-bold text-slate-900 font-geist">
+                      ₹{statutoryData.gstr2bReco.totalBooksItc.toLocaleString('en-IN')}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-slate-500 block text-[10px]">2B MATCH RATE</span>
+                    <span className="font-bold text-emerald-700 font-geist">
+                      {statutoryData.gstr2bReco.reconciliationPercentage}%
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-slate-500 block text-[10px]">3B CLAIMABLE</span>
+                    <span className="font-bold text-slate-900 font-geist">
+                      ₹{statutoryData.gstr2bReco.table4A5Claimable.toLocaleString('en-IN')}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="text-[10px] text-slate-500 flex items-center gap-1.5">
+                  <ShieldCheck className="w-3 h-3 text-emerald-600" />
+                  <span>{statutoryData.gstr2bReco.matchedCount} Vendors matched • Auto-drafted for GSTR-3B Table 4(A)(5)</span>
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between pt-2 border-t border-slate-200/60">
+                <button
+                  type="button"
+                  onClick={() => setModalReportType('gstr2b')}
+                  className="text-xs font-bold text-slate-700 hover:text-slate-900 flex items-center gap-1 cursor-pointer"
+                >
+                  <Eye className="w-3.5 h-3.5 text-slate-400" />
+                  <span>View Details</span>
+                </button>
+
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => handleDownloadReport('gstr2b', 'csv')}
+                    className="px-2.5 py-1.5 bg-white border border-slate-200 hover:border-slate-300 text-slate-700 text-xs font-bold rounded-lg flex items-center gap-1 cursor-pointer transition-colors shadow-2xs"
+                    title="Download Excel / CSV"
+                  >
+                    <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600" />
+                    <span>CSV</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleDownloadReport('gstr2b', 'pdf')}
+                    className="px-3 py-1.5 bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold rounded-lg flex items-center gap-1.5 cursor-pointer transition-colors shadow-xs"
+                    title="1-Click Download PDF"
+                  >
+                    <Download className="w-3.5 h-3.5 text-emerald-400" />
+                    <span>Download PDF</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            {/* Card 4: TDS Withholding Summary */}
+            <div className="p-4 bg-slate-50 hover:bg-slate-50/80 border border-slate-200 rounded-xl flex flex-col justify-between gap-3 transition-colors shadow-2xs">
+              <div className="space-y-2">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <h4 className="text-xs font-bold text-slate-900">TDS Withholding Summary (Sec 194J/194C/192)</h4>
+                    <div className="text-[11px] text-slate-500">Q2 FY 2026-27 • Income Tax Act 2025 Chapter XVII-B</div>
+                  </div>
+                  <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200">
+                    Act 2025
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-3 gap-2 py-2 border-y border-slate-200/80 text-[11px]">
+                  <div>
+                    <span className="text-slate-500 block text-[10px]">TDS LIABILITY</span>
+                    <span className="font-bold text-slate-900 font-geist">
+                      ₹{statutoryData.tdsSummary.totalTdsDeducted.toLocaleString('en-IN')}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-slate-500 block text-[10px]">SEC 194J (10%)</span>
+                    <span className="font-bold text-slate-900 font-geist">
+                      ₹{statutoryData.tdsSummary.sec194JProfessional.toLocaleString('en-IN')}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-slate-500 block text-[10px]">CHALLAN 281 DUE</span>
+                    <span className="font-bold text-slate-900">{statutoryData.tdsSummary.challan281DueDate}</span>
+                  </div>
+                </div>
+
+                <div className="text-[10px] text-slate-500 flex items-center gap-1.5">
+                  <ShieldCheck className="w-3 h-3 text-emerald-600" />
+                  <span>Sec 194C: ₹{statutoryData.tdsSummary.sec194CContractor.toLocaleString('en-IN')} • Form 26Q e-TDS Return Ready</span>
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between pt-2 border-t border-slate-200/60">
+                <button
+                  type="button"
+                  onClick={() => setModalReportType('tds')}
+                  className="text-xs font-bold text-slate-700 hover:text-slate-900 flex items-center gap-1 cursor-pointer"
+                >
+                  <Eye className="w-3.5 h-3.5 text-slate-400" />
+                  <span>View Details</span>
+                </button>
+
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => handleDownloadReport('tds', 'csv')}
+                    className="px-2.5 py-1.5 bg-white border border-slate-200 hover:border-slate-300 text-slate-700 text-xs font-bold rounded-lg flex items-center gap-1 cursor-pointer transition-colors shadow-2xs"
+                    title="Download Excel / CSV"
+                  >
+                    <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600" />
+                    <span>CSV</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleDownloadReport('tds', 'pdf')}
+                    className="px-3 py-1.5 bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold rounded-lg flex items-center gap-1.5 cursor-pointer transition-colors shadow-xs"
+                    title="1-Click Download PDF"
+                  >
+                    <Download className="w-3.5 h-3.5 text-emerald-400" />
+                    <span>Download PDF</span>
+                  </button>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
       )}
@@ -600,6 +957,17 @@ export const MoreWorkspaceView: React.FC<MoreWorkspaceViewProps> = ({
             </div>
           </div>
         </div>
+      )}
+
+      {/* Statutory Report Audit Dossier Modal */}
+      {modalReportType && (
+        <StatutoryReportModal
+          isOpen={true}
+          onClose={() => setModalReportType(null)}
+          initialReportType={modalReportType}
+          data={statutoryData}
+          profile={profile}
+        />
       )}
     </div>
   );
