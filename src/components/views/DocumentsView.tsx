@@ -14,10 +14,17 @@ import {
   X,
   FileCheck,
   Table,
+  Download,
+  Mail,
+  FileSpreadsheet,
+  ChevronDown,
+  ChevronUp,
 } from 'lucide-react';
 import { UploadedDoc, NavTab, Transaction } from '../../types';
 import { ExplainWhyCard } from '../ExplainWhyCard';
 import { NextBestAction } from '../NextBestAction';
+import { downloadFinauraCsvTemplate, FINAURA_CSV_COLUMNS } from '../../utils/csvTemplate';
+import { GmailSyncModal } from '../modals/GmailSyncModal';
 
 interface DocumentsViewProps {
   documents: UploadedDoc[];
@@ -39,7 +46,24 @@ export const DocumentsView: React.FC<DocumentsViewProps> = ({
   const [uploadSuccessMessage, setUploadSuccessMessage] = useState<string | null>(null);
   const [showErrorState, setShowErrorState] = useState(false);
   const [activeTab, setActiveTab] = useState<'all' | 'verified' | 'pending'>('all');
+  const [isGmailModalOpen, setIsGmailModalOpen] = useState(false);
+  const [showSchemaGuide, setShowSchemaGuide] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const handleImportFromGmail = (doc: UploadedDoc, extractedTx?: Transaction[]) => {
+    onUploadDoc(doc);
+    if (extractedTx && extractedTx.length > 0 && onImportTransactions) {
+      onImportTransactions(extractedTx, {
+        fileName: doc.name,
+        category: doc.category,
+        accuracyScore: 99,
+        source: 'Gmail Ingestion',
+      });
+    }
+    setUploadSuccessMessage(
+      `Successfully imported "${doc.name}" directly from Gmail into the Document Vault!`
+    );
+  };
 
   const processUploadedFile = (file: { name: string; size?: string | number }) => {
     setIsUploading(true);
@@ -146,16 +170,73 @@ export const DocumentsView: React.FC<DocumentsViewProps> = ({
   return (
     <div className="space-y-6 max-w-5xl mx-auto pb-12">
       {/* Header */}
-      <div>
-        <span className="text-xs font-bold text-slate-600 uppercase tracking-wider font-geist">
-          SECURE VAULT &amp; AI PARSER
-        </span>
-        <h1 className="text-2xl md:text-3xl font-black text-slate-900 font-geist tracking-tight mt-0.5">
-          DOCUMENTS &amp; STATEMENTS
-        </h1>
-        <p className="text-sm text-slate-600 mt-0.5">
-          Upload PDF bank statements, vendor bills, and GST returns for encrypted OCR extraction.
-        </p>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <span className="text-xs font-bold text-slate-600 uppercase tracking-wider font-geist">
+            SECURE VAULT &amp; AI PARSER
+          </span>
+          <h1 className="text-2xl md:text-3xl font-black text-slate-900 font-geist tracking-tight mt-0.5">
+            DOCUMENTS &amp; STATEMENTS
+          </h1>
+          <p className="text-sm text-slate-600 mt-0.5">
+            Upload PDF bank statements, vendor bills, and GST returns for encrypted OCR extraction.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+          <button
+            type="button"
+            onClick={() => downloadFinauraCsvTemplate()}
+            className="bg-white hover:bg-slate-50 text-slate-800 border border-slate-300 font-bold text-xs py-2.5 px-4 rounded-xl flex items-center gap-2 shadow-xs transition-colors cursor-pointer"
+            title="Download standard 6-column CSV template"
+          >
+            <Download className="w-3.5 h-3.5 text-emerald-600" />
+            <span>Download CSV Template</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setIsGmailModalOpen(true)}
+            className="bg-red-600 hover:bg-red-700 text-white font-bold text-xs py-2.5 px-4 rounded-xl flex items-center gap-2 shadow-sm transition-colors cursor-pointer"
+            title="Scan your authorized Gmail for invoices & statements"
+          >
+            <Mail className="w-3.5 h-3.5 text-white" />
+            <span>Scan Gmail Inbox</span>
+          </button>
+        </div>
+      </div>
+
+      {/* GMAIL INGESTION PROMO CARD */}
+      <div className="bg-gradient-to-r from-red-50/70 via-slate-50 to-white border border-red-200/80 rounded-2xl p-5 md:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xs">
+        <div className="flex items-start gap-3.5">
+          <div className="w-10 h-10 rounded-xl bg-red-600 text-white flex items-center justify-center shrink-0 shadow-sm mt-0.5">
+            <Mail className="w-5 h-5" />
+          </div>
+          <div>
+            <div className="flex items-center gap-2">
+              <span className="text-[10px] font-extrabold uppercase tracking-wider bg-red-100 text-red-800 px-2 py-0.5 rounded-full font-geist">
+                GOOGLE WORKSPACE INTEGRATION
+              </span>
+              <span className="text-xs text-slate-500">• OAuth Verified</span>
+            </div>
+            <h3 className="text-base font-bold text-slate-900 font-geist mt-1">
+              Direct Financial Document Ingestion from Gmail
+            </h3>
+            <p className="text-xs text-slate-600 mt-1 max-w-xl leading-relaxed">
+              Eliminate manual downloading. Finaura scans your authorized inbox for vendor invoices, payment receipts, and monthly bank statements to automatically import into your books.
+            </p>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => setIsGmailModalOpen(true)}
+          className="bg-slate-900 hover:bg-black text-white font-bold text-xs py-2.5 px-5 rounded-xl flex items-center gap-2 shrink-0 shadow-sm transition-all cursor-pointer self-start sm:self-center"
+        >
+          <Mail className="w-3.5 h-3.5 text-red-400" />
+          <span>Connect &amp; Sync Gmail</span>
+          <ArrowRight className="w-3.5 h-3.5 text-slate-400" />
+        </button>
       </div>
 
       {/* 17. CONTEXTUAL DOCUMENT GUIDANCE CARD */}
@@ -341,25 +422,102 @@ export const DocumentsView: React.FC<DocumentsViewProps> = ({
             <p className="text-xs text-slate-500 mt-0.5">{documents.length} verified statutory files</p>
           </div>
 
-          <div className="flex items-center gap-2 text-xs">
+          <div className="flex flex-wrap items-center gap-2 text-xs">
             <button
-              onClick={() => setActiveTab('all')}
-              className={`px-3 py-1.5 rounded-lg font-medium transition-colors ${
-                activeTab === 'all' ? 'bg-slate-900 text-white shadow-sm' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-              }`}
+              type="button"
+              onClick={() => setShowSchemaGuide(!showSchemaGuide)}
+              className="bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition-colors cursor-pointer"
+              title="Inspect required CSV column structure"
             >
-              All Files
+              <FileSpreadsheet className="w-3.5 h-3.5 text-slate-600" />
+              <span>{showSchemaGuide ? 'Hide CSV Schema' : 'View CSV Schema'}</span>
+              {showSchemaGuide ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
             </button>
+
             <button
-              onClick={() => setActiveTab('verified')}
-              className={`px-3 py-1.5 rounded-lg font-medium transition-colors ${
-                activeTab === 'verified' ? 'bg-slate-900 text-white shadow-sm' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-              }`}
+              type="button"
+              onClick={() => downloadFinauraCsvTemplate()}
+              className="bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300 font-bold px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition-colors cursor-pointer shadow-xs"
+              title="Download pre-formatted CSV template to ensure transaction imports match Finaura's schema"
             >
-              Verified
+              <Download className="w-3.5 h-3.5 text-emerald-700" />
+              <span>Download CSV Template</span>
             </button>
+
+            <div className="flex items-center gap-1 border-l border-slate-200 pl-2">
+              <button
+                onClick={() => setActiveTab('all')}
+                className={`px-3 py-1.5 rounded-lg font-medium transition-colors ${
+                  activeTab === 'all' ? 'bg-slate-900 text-white shadow-sm' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                }`}
+              >
+                All Files
+              </button>
+              <button
+                onClick={() => setActiveTab('verified')}
+                className={`px-3 py-1.5 rounded-lg font-medium transition-colors ${
+                  activeTab === 'verified' ? 'bg-slate-900 text-white shadow-sm' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                }`}
+              >
+                Verified
+              </button>
+            </div>
           </div>
         </div>
+
+        {/* EXPANDABLE CSV SCHEMA FORMAT GUIDE */}
+        {showSchemaGuide && (
+          <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 text-xs space-y-3 animate-in fade-in duration-150">
+            <div className="flex items-center justify-between">
+              <div>
+                <span className="font-bold text-slate-900">Standard Finaura 6-Column Banking Schema</span>
+                <p className="text-slate-500 text-[11px] mt-0.5">
+                  Prepare your transaction exports or bank statements using this exact layout for 100% automated parsing:
+                </p>
+              </div>
+              <button
+                onClick={() => downloadFinauraCsvTemplate()}
+                className="text-emerald-700 hover:text-emerald-800 font-bold text-xs underline flex items-center gap-1 cursor-pointer"
+              >
+                <Download className="w-3 h-3" />
+                <span>Save Sample .CSV</span>
+              </button>
+            </div>
+
+            <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
+              <table className="w-full text-left border-collapse text-[11px]">
+                <thead>
+                  <tr className="bg-slate-100 text-slate-700 font-bold border-b border-slate-200">
+                    <th className="p-2">Column Header</th>
+                    <th className="p-2">Description</th>
+                    <th className="p-2">Format / Type</th>
+                    <th className="p-2">Required?</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {FINAURA_CSV_COLUMNS.map((col) => (
+                    <tr key={col.name} className="hover:bg-slate-50">
+                      <td className="p-2 font-mono font-bold text-slate-900">{col.name}</td>
+                      <td className="p-2 text-slate-600">{col.description}</td>
+                      <td className="p-2 font-mono text-slate-700">{col.format}</td>
+                      <td className="p-2">
+                        {col.required ? (
+                          <span className="text-red-700 bg-red-50 border border-red-200 px-1.5 py-0.5 rounded-sm font-bold text-[10px]">
+                            Required
+                          </span>
+                        ) : (
+                          <span className="text-slate-500 bg-slate-100 px-1.5 py-0.5 rounded-sm text-[10px]">
+                            Optional
+                          </span>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
 
         <div className="space-y-3">
           {documents
@@ -402,6 +560,13 @@ export const DocumentsView: React.FC<DocumentsViewProps> = ({
             ))}
         </div>
       </div>
+
+      {/* GMAIL SYNC MODAL */}
+      <GmailSyncModal
+        isOpen={isGmailModalOpen}
+        onClose={() => setIsGmailModalOpen(false)}
+        onImportDocument={handleImportFromGmail}
+      />
     </div>
   );
 };

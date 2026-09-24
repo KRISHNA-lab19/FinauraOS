@@ -18,7 +18,9 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { Invoice, BankDetails, BusinessProfile } from '../types';
-import { generateInvoicePdf } from '../utils/generateInvoicePdf';
+import { generateInvoicePdf, getInvoicePdfBase64 } from '../utils/generateInvoicePdf';
+import { getAccessToken, googleSignIn, getCurrentUser } from '../lib/googleAuth';
+import { sendEmailViaGmail } from '../services/gmailService';
 
 interface SendInvoiceEmailModalProps {
   isOpen: boolean;
@@ -51,6 +53,10 @@ export const SendInvoiceEmailModal: React.FC<SendInvoiceEmailModalProps> = ({
   const [autoDownloadPdf, setAutoDownloadPdf] = useState(true);
   const [sendSuccessToast, setSendSuccessToast] = useState<{ message: string; submessage?: string } | null>(null);
   const [isDirectSending, setIsDirectSending] = useState(false);
+  const [isGmailSending, setIsGmailSending] = useState(false);
+  const [showGmailConfirm, setShowGmailConfirm] = useState(false);
+  const [gmailError, setGmailError] = useState<string | null>(null);
+  const [authenticatedGmailUser, setAuthenticatedGmailUser] = useState<string | null>(null);
 
   if (!isOpen) return null;
 
@@ -249,6 +255,75 @@ GSTIN: ${supplierGstin}
         `Invoice ${invoice.invoiceNumber} and attached PDF (${pdfFileName}) successfully dispatched to ${recipientEmail}!`
       );
     }, 900);
+  };
+
+  // Initiate Gmail REST API Dispatch (Requires explicit user confirmation per security guidelines)
+  const handleInitiateGmailSend = async () => {
+    setGmailError(null);
+    try {
+      let token = await getAccessToken();
+      let user = getCurrentUser();
+
+      if (!token || !user) {
+        setIsGmailSending(true);
+        const res = await googleSignIn();
+        setIsGmailSending(false);
+        if (!res) return;
+        token = res.accessToken;
+        user = res.user;
+      }
+
+      setAuthenticatedGmailUser(user?.email || supplierEmail);
+      // Open MANDATORY explicit confirmation dialog
+      setShowGmailConfirm(true);
+    } catch (err: any) {
+      setIsGmailSending(false);
+      console.error('Failed to authenticate Google Workspace for Gmail:', err);
+      setGmailError(err?.message || 'Google Workspace sign-in required to dispatch via Gmail');
+    }
+  };
+
+  // Confirmed Gmail dispatch after explicit modal approval
+  const handleConfirmGmailSend = async () => {
+    setShowGmailConfirm(false);
+    setIsGmailSending(true);
+    setGmailError(null);
+
+    try {
+      const token = await getAccessToken();
+      if (!token) {
+        throw new Error('Google Workspace access token unavailable. Please sign in again.');
+      }
+
+      const pdfData = await getInvoicePdfBase64(invoice, {
+        businessName: supplierName,
+        gstin: supplierGstin,
+        email: supplierEmail,
+        contactName: supplierContact,
+        state: businessProfile?.state || 'Karnataka (Code: 29)',
+        bankDetails,
+      });
+
+      await sendEmailViaGmail(token, {
+        to: recipientEmail,
+        cc: ccEmail || undefined,
+        subject,
+        bodyText: emailBody,
+        fromEmail: authenticatedGmailUser || supplierEmail,
+        pdfBase64: pdfData.base64,
+        pdfFileName: pdfData.filename,
+      });
+
+      recordSentSuccess(
+        'Gmail Direct Dispatch',
+        `Tax Invoice ${invoice.invoiceNumber} successfully dispatched from your Gmail (${authenticatedGmailUser || supplierEmail}) to ${recipientEmail} with official GST PDF attached!`
+      );
+    } catch (err: any) {
+      console.error('Error sending via Gmail API:', err);
+      setGmailError(err?.message || 'Failed to dispatch email via Gmail REST API.');
+    } finally {
+      setIsGmailSending(false);
+    }
   };
 
   // Copy full body to clipboard
@@ -564,7 +639,19 @@ GSTIN: ${supplierGstin}
               <span>{isDirectSending ? 'Sending...' : 'Direct Send'}</span>
             </button>
 
-            {/* PRIMARY ACTION: DIRECT GMAIL COMPOSE */}
+            {/* PRIMARY ACTION 1: DISPATCH VIA CONNECTED GMAIL API */}
+            <button
+              type="button"
+              onClick={handleInitiateGmailSend}
+              disabled={isGmailSending}
+              className="bg-red-600 hover:bg-red-700 text-white font-bold text-xs px-4 py-2.5 rounded-xl inline-flex items-center gap-2 shadow-md transition-all cursor-pointer disabled:opacity-50"
+              title="Send directly from your authorized Gmail account via official Google Workspace API"
+            >
+              <Mail className="w-3.5 h-3.5 text-white" />
+              <span>{isGmailSending ? 'Sending via Gmail...' : 'Send from my Gmail'}</span>
+            </button>
+
+            {/* PRIMARY ACTION 2: DIRECT GMAIL COMPOSE */}
             <button
               type="button"
               onClick={handleSendViaGmailWeb}
@@ -572,11 +659,71 @@ GSTIN: ${supplierGstin}
               title="Open in Gmail with pre-filled invoice and attachment ready"
             >
               <Mail className="w-3.5 h-3.5 text-emerald-400" />
-              <span>Send via Gmail Web</span>
+              <span>Gmail Web App</span>
               <ExternalLink className="w-3 h-3 text-slate-400" />
             </button>
           </div>
         </div>
+
+        {/* MANDATORY USER CONFIRMATION DIALOG (Workspace Integration Skill Requirement) */}
+        {showGmailConfirm && (
+          <div className="fixed inset-0 z-60 flex items-center justify-center p-4 bg-slate-900/70 backdrop-blur-xs animate-in fade-in duration-100">
+            <div className="bg-white rounded-2xl p-6 max-w-md w-full shadow-2xl border border-slate-200 space-y-4">
+              <div className="flex items-start gap-3">
+                <div className="w-10 h-10 rounded-xl bg-red-100 text-red-600 flex items-center justify-center shrink-0">
+                  <Mail className="w-5 h-5" />
+                </div>
+                <div>
+                  <h4 className="text-base font-bold text-slate-900 font-geist">Confirm Dispatch via Gmail</h4>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Workspace Security: Explicit approval required before sending email on your behalf.
+                  </p>
+                </div>
+              </div>
+
+              <div className="p-3.5 bg-slate-50 border border-slate-200 rounded-xl space-y-2 text-xs text-slate-700">
+                <div className="flex justify-between py-1 border-b border-slate-200">
+                  <span className="text-slate-500 font-medium">From (Your Gmail):</span>
+                  <span className="font-bold text-slate-900 font-mono">{authenticatedGmailUser}</span>
+                </div>
+                <div className="flex justify-between py-1 border-b border-slate-200">
+                  <span className="text-slate-500 font-medium">To (Client):</span>
+                  <span className="font-bold text-slate-900 font-mono">{recipientEmail}</span>
+                </div>
+                <div className="flex justify-between py-1 border-b border-slate-200">
+                  <span className="text-slate-500 font-medium">Invoice Reference:</span>
+                  <span className="font-bold text-slate-900">{invoice.invoiceNumber} (₹{totalAmount.toLocaleString('en-IN')})</span>
+                </div>
+                <div className="flex justify-between py-1">
+                  <span className="text-slate-500 font-medium">Attachment:</span>
+                  <span className="font-bold text-slate-900 font-mono">{pdfFileName}</span>
+                </div>
+              </div>
+
+              <p className="text-xs text-slate-600">
+                Are you sure you want to dispatch this email from your account? This will send the message directly to <strong>{recipientEmail}</strong>.
+              </p>
+
+              <div className="flex items-center justify-end gap-2.5 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setShowGmailConfirm(false)}
+                  className="px-4 py-2 text-xs font-semibold text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-xl transition-colors cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={handleConfirmGmailSend}
+                  className="px-4 py-2 text-xs font-bold text-white bg-red-600 hover:bg-red-700 rounded-xl shadow-sm transition-colors flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Send className="w-3.5 h-3.5" />
+                  <span>Confirm &amp; Send Email</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
 
       </div>
     </div>

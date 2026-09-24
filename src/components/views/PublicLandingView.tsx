@@ -399,17 +399,6 @@ export const PublicLandingView: React.FC<PublicLandingProps> = ({
                 >
                   Sign Up
                 </button>
-                <button
-                  type="button"
-                  id="hero-nav-launch-btn"
-                  onClick={() => {
-                    if (onEnterApp) onEnterApp();
-                  }}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 bg-slate-900 text-white rounded-full text-xs font-semibold hover:bg-black transition-all shadow-sm cursor-pointer active:scale-95"
-                >
-                  <span>Launch OS</span>
-                  <ArrowRight className="w-3.5 h-3.5" />
-                </button>
               </>
             )}
           </div>

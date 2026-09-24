@@ -336,3 +336,171 @@ export async function generateInvoicePdf(
   const filename = `${invoice.invoiceNumber || 'INVOICE'}_${invoice.clientName ? invoice.clientName.replace(/\s+/g, '_') : 'client'}.pdf`;
   doc.save(filename);
 }
+
+export async function getInvoicePdfBase64(
+  invoice: Invoice,
+  supplier?: SupplierDetails | string,
+  supplierGstinParam?: string
+): Promise<{ base64: string; filename: string }> {
+  const supplierInfo: SupplierDetails = typeof supplier === 'string' 
+    ? { businessName: supplier, gstin: supplierGstinParam || '29AABCF1234F1Z9' }
+    : supplier || {};
+
+  const businessName = supplierInfo.businessName || 'Krishna Tech Enterprises';
+  const supplierGstin = supplierInfo.gstin || '29AABCF1234F1Z9';
+  const supplierEmail = supplierInfo.email || 'mailbykrishna@gmail.com';
+  const supplierContact = supplierInfo.contactName || '';
+  const supplierState = supplierInfo.state || 'Karnataka (Code: 29)';
+
+  const bank: BankDetails = supplierInfo.bankDetails || {
+    bankName: 'HDFC Bank Ltd',
+    accountHolderName: businessName,
+    accountNumber: '50200084920194',
+    ifscCode: 'HDFC0000184',
+    branchName: 'Indiranagar, Bengaluru',
+    accountType: 'Current',
+    upiId: 'mailbykrishna@okhdfcbank',
+  };
+
+  const doc = new jsPDF({
+    orientation: 'portrait',
+    unit: 'mm',
+    format: 'a4',
+  });
+
+  const pageWidth = doc.internal.pageSize.getWidth();
+  let y = 16;
+
+  const darkSlate = [15, 23, 42];
+  const mutedGray = [100, 116, 139];
+  const lightBg = [248, 250, 252];
+  const borderColor = [226, 232, 240];
+
+  doc.setFillColor(darkSlate[0], darkSlate[1], darkSlate[2]);
+  doc.rect(14, y, pageWidth - 28, 22, 'F');
+  doc.setTextColor(255, 255, 255);
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(16);
+  doc.text('TAX INVOICE', 20, y + 14);
+  doc.setFontSize(9);
+  doc.setFont('helvetica', 'normal');
+  doc.text('ORIGINAL FOR RECIPIENT', pageWidth - 20, y + 14, { align: 'right' });
+  y += 26;
+
+  doc.setTextColor(darkSlate[0], darkSlate[1], darkSlate[2]);
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(11);
+  doc.text(businessName, 14, y);
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8);
+  doc.setTextColor(mutedGray[0], mutedGray[1], mutedGray[2]);
+  doc.text(`GSTIN: ${supplierGstin}`, 14, y + 4.5);
+  doc.text(`State: ${supplierState}`, 14, y + 9);
+  doc.text(`Email: ${supplierEmail}`, 14, y + 13.5);
+
+  const metaBoxX = pageWidth - 75;
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(8);
+  doc.setTextColor(darkSlate[0], darkSlate[1], darkSlate[2]);
+  doc.text(`Invoice No: ${invoice.invoiceNumber || 'INV-001'}`, metaBoxX, y);
+  doc.setFont('helvetica', 'normal');
+  doc.text(`Invoice Date: ${invoice.date || new Date().toISOString().slice(0, 10)}`, metaBoxX, y + 4.5);
+  doc.text(`Due Date: ${invoice.dueDate || 'Immediate'}`, metaBoxX, y + 9);
+  y += 20;
+
+  doc.setDrawColor(borderColor[0], borderColor[1], borderColor[2]);
+  doc.line(14, y, pageWidth - 14, y);
+  y += 6;
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(9);
+  doc.setTextColor(darkSlate[0], darkSlate[1], darkSlate[2]);
+  doc.text('Billed To (Client):', 14, y);
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8);
+  doc.text(invoice.clientName || 'Client Name', 14, y + 4.5);
+  if (invoice.clientGstin) doc.text(`GSTIN: ${invoice.clientGstin}`, 14, y + 9);
+  if (invoice.clientEmail) doc.text(`Email: ${invoice.clientEmail}`, 14, y + 13.5);
+  y += 18;
+
+  // Items table
+  const tableX = 14;
+  const tableW = pageWidth - 28;
+  doc.setFillColor(lightBg[0], lightBg[1], lightBg[2]);
+  doc.rect(tableX, y, tableW, 7, 'F');
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(7.5);
+  doc.setTextColor(darkSlate[0], darkSlate[1], darkSlate[2]);
+  doc.text('#', tableX + 3, y + 5);
+  doc.text('Description / Service Item', tableX + 12, y + 5);
+  doc.text('Qty', tableX + 90, y + 5);
+  doc.text('Rate (INR)', tableX + 105, y + 5);
+  doc.text('GST %', tableX + 130, y + 5);
+  doc.text('Amount (INR)', tableX + tableW - 3, y + 5, { align: 'right' });
+  y += 9;
+
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(7.5);
+  doc.setTextColor(darkSlate[0], darkSlate[1], darkSlate[2]);
+
+  const items = invoice.items && invoice.items.length > 0
+    ? invoice.items
+    : [{ description: 'Professional Financial Consulting & Engineering Services', quantity: 1, rate: invoice.subtotal || invoice.total, gstRate: 18 }];
+
+  items.forEach((it, idx) => {
+    const itAmt = (it.quantity || 1) * (it.rate || 0);
+    doc.text(String(idx + 1), tableX + 3, y);
+    doc.text(it.description || 'Deliverable', tableX + 12, y);
+    doc.text(String(it.quantity || 1), tableX + 90, y);
+    doc.text(Number(it.rate || 0).toLocaleString('en-IN'), tableX + 105, y);
+    doc.text(`${it.gstRate || 18}%`, tableX + 130, y);
+    doc.text(itAmt.toLocaleString('en-IN'), tableX + tableW - 3, y, { align: 'right' });
+    y += 6;
+  });
+
+  y += 4;
+  doc.setDrawColor(borderColor[0], borderColor[1], borderColor[2]);
+  doc.line(tableX, y, tableX + tableW, y);
+  y += 6;
+
+  const totalX = tableX + tableW - 3;
+  const labelX = totalX - 45;
+  const subtotal = invoice.subtotal || invoice.total;
+  const gstAmount = invoice.gstAmount || (invoice.total - subtotal);
+
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(7.5);
+  doc.setTextColor(mutedGray[0], mutedGray[1], mutedGray[2]);
+  doc.text('Subtotal:', labelX, y);
+  doc.text(`Rs. ${Number(subtotal).toLocaleString('en-IN')}`, totalX, y, { align: 'right' });
+  y += 5;
+  doc.text('Total GST (18%):', labelX, y);
+  doc.text(`Rs. ${Number(gstAmount).toLocaleString('en-IN')}`, totalX, y, { align: 'right' });
+  y += 6;
+
+  doc.setFillColor(darkSlate[0], darkSlate[1], darkSlate[2]);
+  doc.rect(labelX - 4, y - 4, 52, 9, 'F');
+  doc.setTextColor(255, 255, 255);
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(9);
+  doc.text('Total Due:', labelX, y + 2);
+  doc.text(`Rs. ${Number(invoice.total).toLocaleString('en-IN')}`, totalX, y + 2, { align: 'right' });
+  y += 12;
+
+  // QR Code
+  try {
+    const upiId = bank.upiId || 'mailbykrishna@okhdfcbank';
+    const upiUri = `upi://pay?pa=${encodeURIComponent(upiId)}&pn=${encodeURIComponent(businessName)}&am=${invoice.total}&cu=INR&tn=${encodeURIComponent('Invoice ' + (invoice.invoiceNumber || 'INV'))}`;
+    const qrDataUrl = await QRCode.toDataURL(upiUri, { width: 140, margin: 1 });
+    doc.addImage(qrDataUrl, 'PNG', 14, y, 22, 22);
+  } catch (e) {
+    // Ignore QR errors
+  }
+
+  const filename = `${invoice.invoiceNumber || 'INVOICE'}_${invoice.clientName ? invoice.clientName.replace(/\s+/g, '_') : 'client'}.pdf`;
+  const dataUri = doc.output('datauristring');
+  const base64 = dataUri.split(',')[1] || '';
+
+  return { base64, filename };
+}
+

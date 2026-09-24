@@ -249,83 +249,39 @@ export const BreadcrumbNav: React.FC<BreadcrumbNavProps> = ({
   };
 
   return (
-    <div className="bg-white border-b border-slate-200/90 px-4 md:px-6 py-3 transition-colors">
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-        {/* Left: Breadcrumbs hierarchy & active tab indicator with direct URL links */}
-        <div className="flex items-center gap-2 text-xs flex-wrap min-w-0 justify-start">
-          <a
-            href="#/workspace/home"
-            onClick={(e) => {
-              e.preventDefault();
-              onNavigate('home');
-            }}
-            className="flex items-center gap-1.5 font-bold text-slate-600 hover:text-blue-700 cursor-pointer transition-colors px-1.5 py-1 rounded-md hover:bg-slate-100"
-            title="Navigate to #/workspace/home"
-          >
-            <Home className="w-3.5 h-3.5" />
-            <span>{profile.businessName}</span>
-          </a>
+    <div className="bg-white/95 backdrop-blur-md border-b border-slate-200/90 px-4 md:px-6 py-2.5 transition-colors">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+        {/* Left: Clean workspace anchor with icon, title, and subtle category pill */}
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div className="w-8 h-8 rounded-lg bg-emerald-50 border border-emerald-200/70 flex items-center justify-center text-emerald-700 shrink-0 shadow-2xs">
+            <Icon className="w-4 h-4" />
+          </div>
 
-          <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" aria-hidden="true" />
+          <div className="flex items-center gap-2 min-w-0 flex-wrap">
+            <span className="font-bold text-slate-900 text-sm md:text-base font-geist tracking-tight truncate">
+              {meta.label}
+            </span>
 
-          <span className="text-slate-600 font-semibold px-0.5">{meta.category}</span>
-
-          <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" aria-hidden="true" />
-
-          <a
-            href={currentUrlHash}
-            onClick={(e) => {
-              e.preventDefault();
-              onNavigate(currentTab, currentSubTab);
-            }}
-            className="flex items-center gap-1.5 font-bold text-slate-900 bg-slate-100 hover:bg-slate-200/80 px-2.5 py-1 rounded-lg border border-slate-200/60 transition-all cursor-pointer shadow-2xs"
-            title={`Active route: ${currentUrlHash}`}
-          >
-            <Icon className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
-            <span>{meta.label}</span>
             {currentSubTab && (
-              <span className="text-slate-500 font-normal capitalize">
-                / {currentSubTab}
-              </span>
+              <>
+                <span className="text-slate-300 text-xs">/</span>
+                <span className="text-xs font-semibold text-slate-600 capitalize bg-slate-100 px-2 py-0.5 rounded-md">
+                  {currentSubTab}
+                </span>
+              </>
             )}
-          </a>
 
-          {/* Direct URL redirection link reflecting the navigation */}
-          <div className="hidden sm:inline-flex items-center gap-1 ml-1 pl-2 border-l border-slate-200">
-            <a
-              href={currentUrlHash}
-              onClick={(e) => {
-                e.preventDefault();
-                onNavigate(currentTab, currentSubTab);
-              }}
-              className="inline-flex items-center gap-1 text-[11px] font-mono text-slate-500 hover:text-blue-600 bg-slate-50 hover:bg-blue-50/70 px-2 py-0.5 rounded-md border border-slate-200/80 hover:border-blue-300 transition-all cursor-pointer group"
-              title="Click to navigate or copy this URL link"
-            >
-              <Link2 className="w-3 h-3 text-slate-400 group-hover:text-blue-500 shrink-0" />
-              <span className="text-slate-600 group-hover:text-blue-700 font-medium">
-                {currentPath}
-              </span>
-            </a>
-            <button
-              type="button"
-              onClick={handleCopyUrl}
-              className="p-1 text-slate-400 hover:text-slate-700 rounded hover:bg-slate-100 transition-colors cursor-pointer"
-              title={copied ? "Copied!" : "Copy URL link"}
-            >
-              {copied ? (
-                <Check className="w-3 h-3 text-emerald-600" />
-              ) : (
-                <Copy className="w-3 h-3" />
-              )}
-            </button>
+            <span className="hidden md:inline-flex items-center text-[10px] font-semibold text-slate-600 bg-slate-100/90 px-2 py-0.5 rounded-full border border-slate-200">
+              {meta.category}
+            </span>
           </div>
         </div>
 
         {/* Right / Side: Quick actions, Universal search & AI */}
         <div className="flex items-center gap-2 flex-wrap justify-start sm:justify-end">
-          {/* Quick Universal Search Input */}
+          {/* Quick Universal Search Input with high contrast */}
           <div className="relative hidden md:block">
-            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <Search className="w-3.5 h-3.5 text-slate-500 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
               value={searchQuery}
@@ -336,8 +292,8 @@ export const BreadcrumbNav: React.FC<BreadcrumbNavProps> = ({
                   setSearchQuery('');
                 }
               }}
-              placeholder="Search ledgers, GST rules... (↵)"
-              className="pl-8 pr-3 py-1.5 bg-slate-50 hover:bg-slate-100 focus:bg-white border border-slate-200 rounded-lg text-xs w-48 sm:w-52 focus:w-60 focus:outline-none focus:ring-2 focus:ring-emerald-600 transition-all font-medium text-slate-900 placeholder:text-slate-400"
+              placeholder="Search records, rules... (↵)"
+              className="pl-8 pr-3 py-1.5 bg-slate-100/80 hover:bg-slate-100 focus:bg-white border border-slate-200 focus:border-slate-300 rounded-lg text-xs w-48 sm:w-52 focus:w-60 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 transition-all font-medium text-slate-900 placeholder:text-slate-500"
             />
           </div>
 
@@ -345,9 +301,9 @@ export const BreadcrumbNav: React.FC<BreadcrumbNavProps> = ({
           <button
             type="button"
             onClick={() => onOpenAI()}
-            className="px-3 py-1.5 bg-emerald-700 hover:bg-emerald-800 text-white rounded-lg text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-xs transition-all"
+            className="px-3 py-1.5 bg-slate-900 hover:bg-black text-white rounded-lg text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-xs transition-all active:scale-95"
           >
-            <Sparkles className="w-3.5 h-3.5" />
+            <Sparkles className="w-3.5 h-3.5 text-emerald-400" />
             <span>Ask AI</span>
           </button>
 
@@ -356,7 +312,7 @@ export const BreadcrumbNav: React.FC<BreadcrumbNavProps> = ({
             <button
               type="button"
               onClick={onOpenNotifications}
-              className="p-1.5 text-slate-500 hover:text-slate-900 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-lg cursor-pointer relative transition-colors"
+              className="p-1.5 text-slate-600 hover:text-slate-900 bg-slate-100 hover:bg-slate-200/80 border border-slate-200 rounded-lg cursor-pointer relative transition-colors"
               title="Notifications"
             >
               <Bell className="w-4 h-4" />
