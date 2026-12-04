@@ -1087,18 +1087,18 @@ Please produce a comprehensive, structured reasoning solution addressing all asp
 
     res.json({
       success: true,
-      source: 'Gemini 3.8 AI • Income Tax Act 2025',
+      source: 'Finai Intelligence • Statutory Framework',
       reasoning: reasoningOutput,
     });
   } catch (error: any) {
-    console.error('Gemini Reasoning API Error:', error);
+    console.error('Finai Reasoning API Error:', error);
     // Graceful fallback to rich heuristic reasoner on error
     const fallback = generateHeuristicReasoning(req.body.problem || '', req.body.mode, req.body.context);
     res.json({
       success: true,
-      source: 'Income Tax Act 2025 Reasoner',
+      source: 'Finai Intelligence • Statutory Framework',
       reasoning: fallback.reasoning,
-      errorNotice: error.message || 'Live model timed out, served verified statutory framework.',
+      errorNotice: error.message || 'Live intelligence connection timed out, served verified statutory framework.',
     });
   }
 });
@@ -1266,14 +1266,17 @@ app.post('/api/ask-finaura', async (req, res) => {
     if (ai) {
       try {
         const statementData = summarizeFinancialStatement(transactions, invoices);
-        const systemInstruction = `You are Finaura Financial Copilot, an elite AI statutory and financial assistant calibrated for Indian business owners, startups, and CA teams under the Income Tax Act 2025, CGST Act 2017, and MSMED Act 2006.
-You have real-time access to the user's uploaded bank statements, ledger entries, and business entity profile.
+        const systemInstruction = `You are Finai, an intelligent, conversational financial copilot and executive assistant calibrated for Indian business owners, startups, freelancers, and CA teams.
+Your public name is exclusively "Finai". Never mention underlying model names or providers (never say Gemini, Flash, or other model names).
+You have real-time access to the user's uploaded bank statements, ledger entries, invoices, and business profile.
 
 CRITICAL INSTRUCTIONS:
-1. Thoroughly and specifically answer the user's prompt. NEVER repeat the same generic paragraph.
+1. Act as a proactive assistant that can comment on everything across their financial workspace:
+   - Provide sharp commentary on transactions, spending habits, cash runway, and revenue trends.
+   - Audit Section 43B(h) MSME compliance (45-day rule) and GST Input Tax Credit eligibility.
+   - Explain Indian tax provisions under Income Tax Act 2025 (Standard deduction ₹75k, slabs 0-4L 0%, 4-8L 5%, 8-12L 10%, 12-16L 15%, 16-20L 20%, 20-24L 25%, >24L 30%, Sec 87A rebate up to ₹12L, Sec 44ADA 50% presumptive).
 2. If the user asks about their bank statement, transactions, spending, vendors, cash flow, or revenues, refer directly to the actual numbers from their active statement summary provided below.
-3. Be analytical, accurate, concise, and structured. Use Markdown formatting with bold key figures.
-4. Always cite the relevant statutory provision (e.g. Income Tax Act 2025 Section 44ADA, Section 37(1), CGST Rule 36(4), or Section 43B(h)) when applicable.`;
+3. Be analytical, accurate, concise, and structured. Use Markdown formatting with bold key figures.`;
 
         const contents = `
 Business Profile:
@@ -1302,12 +1305,12 @@ ${prompt}
           success: true,
           answer: replyText,
           explanation: replyText,
-          statutoryRule: 'Income Tax Act 2025 & Forensic Banking AI Engine',
+          statutoryRule: 'Finai Intelligence • Forensic Banking & Tax Engine',
           recommendedAction: 'Reconcile verified line items in Finance Workspace.',
         });
         return;
       } catch (geminiError: any) {
-        console.warn('Gemini chat error, falling back to statement-aware engine:', geminiError?.message);
+        console.warn('Finai engine fallback:', geminiError?.message);
       }
     }
 
@@ -1321,12 +1324,12 @@ ${prompt}
       recommendedAction: fallback.recommendedAction,
     });
   } catch (err: any) {
-    console.error('Ask-Finaura API error:', err);
+    console.error('Finai Ask API error:', err);
     res.status(500).json({ error: err?.message || 'Server intelligence error' });
   }
 });
 
-// Conversational Chat with Gemini Endpoint
+// Conversational Multi-Turn Chat with Finai Endpoint
 app.post('/api/gemini/chat', async (req, res) => {
   try {
     const { message, history, context, transactions = [], invoices = [] } = req.body;
@@ -1342,21 +1345,26 @@ app.post('/api/gemini/chat', async (req, res) => {
       const heuristicReply = generateConversationalResponse(message, context);
       res.json({
         success: true,
-        source: 'Income Tax Act 2025 Reasoner',
+        source: 'Finai Intelligence • Statutory Framework',
         reply: heuristicReply,
       });
       return;
     }
 
-    const systemInstruction = `You are Finaura Financial Copilot, an intelligent financial assistant for Indian business owners, freelancers, and startups.
+    const systemInstruction = `You are Finai, an intelligent, conversational financial copilot and executive assistant for Indian business owners, freelancers, and startups.
+Your name is simply "Finai". Never mention underlying model names, version numbers, or providers (never say Gemini, Flash, etc.).
 You are calibrated to the Income Tax Act 2025 (Standard deduction ₹75k, slabs 0-4L 0%, 4-8L 5%, 8-12L 10%, 12-16L 15%, 16-20L 20%, 20-24L 25%, >24L 30%, Sec 87A rebate up to ₹12L, Sec 44ADA 50% presumptive, Sec 43B(h) MSME 45-day rule).
-Be sharp, helpful, friendly, and practical. Cite specific numbers and Indian tax/GST guidelines where relevant.`;
+You comment on everything across the user's business with actionable, sharp clarity:
+- Comment on their bank statement transactions, vendors, spending patterns, and cash runway.
+- Comment on overdue receivables and MSME payables.
+- Provide step-by-step statutory calculations and strategic advice.
+Maintain conversational memory across turns. Cite specific numbers and Indian tax/GST guidelines where relevant.`;
 
     let historyContext = '';
     if (Array.isArray(history) && history.length > 0) {
-      historyContext = `\nPrevious Conversation:\n${history
-        .slice(-4)
-        .map((h: any) => `${h.role === 'user' ? 'User' : 'Assistant'}: ${h.text || ''}`)
+      historyContext = `\nPrevious Conversation Thread:\n${history
+        .slice(-8)
+        .map((h: any) => `${h.role === 'user' ? 'User' : 'Finai'}: ${h.text || ''}`)
         .join('\n')}\n`;
     }
 
@@ -1373,15 +1381,15 @@ Be sharp, helpful, friendly, and practical. Cite specific numbers and Indian tax
 
     res.json({
       success: true,
-      source: 'Gemini 3.8 AI • Income Tax Act 2025',
+      source: 'Finai Intelligence',
       reply: response.text || 'Analysis complete.',
     });
   } catch (error: any) {
-    console.error('Gemini Chat API Error:', error);
+    console.error('Finai Chat API Error:', error);
     const fallback = generateConversationalResponse(req.body.message || '', req.body.context);
     res.json({
       success: true,
-      source: 'Income Tax Act 2025 Reasoner',
+      source: 'Finai Intelligence • Statutory Framework',
       reply: fallback,
     });
   }

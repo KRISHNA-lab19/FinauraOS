@@ -61,13 +61,13 @@ export const AIWorkspaceView: React.FC<AIWorkspaceViewProps> = ({
     {
       id: 'msg-1',
       sender: 'ai',
-      text: `Hello ${profile.contactName || 'Founder'}! I am your Finaura Statutory & Financial AI Copilot. ${
+      text: `Hello ${profile.contactName || 'Founder'}! I am Finai, your conversational financial copilot and executive assistant. ${
         transactions.length > 0
-          ? `I have connected your bank statement (${transactions.length} verified transactions loaded: Inflows ${fmt(totalCredits)}, Outflows ${fmt(totalDebits)}). I can analyze your spending, cash flow, calculate your tax under Income Tax Act 2025, or check Section 43B(h) MSME compliance.`
+          ? `I have connected your bank statement (${transactions.length} verified transactions loaded: Inflows ${fmt(totalCredits)}, Outflows ${fmt(totalDebits)}). I can comment on your spending, cash flow, calculate your tax under Income Tax Act 2025, or audit Section 43B(h) MSME compliance.`
           : `I have calibrated your workspace for ${profile.businessName} (${profile.persona.toUpperCase()} • ${profile.state}) under the New Income Tax Act 2025, GST Rules, and Section 43B(h) MSME mandates. How can I assist your business today?`
       }`,
       timestamp: 'Today, 09:00 AM',
-      statutoryBasis: 'Income Tax Act 2025, GST Act 2017 & MSMED Act 2006',
+      statutoryBasis: 'Finai Intelligence • Statutory Framework',
     },
   ]);
 
@@ -178,18 +178,18 @@ export const AIWorkspaceView: React.FC<AIWorkspaceViewProps> = ({
             <div className="flex items-center gap-2">
               <span className="text-[10px] font-extrabold uppercase tracking-wider text-emerald-800 bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-200 flex items-center gap-1">
                 <Sparkles className="w-3 h-3 text-emerald-600" />
-                ASK FINAURA AI INTELLIGENCE
+                FINAI INTELLIGENCE
               </span>
-              <span className="text-xs text-slate-500 font-mono">Gemini 3.7 + Tax Act 2025 Engine</span>
+              <span className="text-xs text-slate-500 font-mono">Income Tax Act 2025 Engine</span>
             </div>
-            <h1 className="text-xl md:text-2xl font-bold text-slate-900 mt-1">AI Copilot & Statutory Engine</h1>
+            <h1 className="text-xl md:text-2xl font-bold text-slate-900 mt-1">Finai Copilot & Statutory Engine</h1>
             <p className="text-xs text-slate-600 mt-0.5">
-              Ask any tax question, simulate Income Tax Act 2025 scenarios, and receive statutory citations in plain English.
+              Ask any financial question, receive live commentary on your ledger and cash flow, and simulate Income Tax Act 2025 scenarios.
             </p>
           </div>
 
           <div className="flex items-center gap-2">
-            <span className="text-xs bg-slate-100 text-slate-700 px-3 py-1.5 rounded-xl font-bold border border-slate-200">
+            <span className="text-xs bg-slate-100 text-slate-800 px-3 py-1.5 rounded-xl font-bold border border-slate-200">
               Active Entity: {profile.businessName}
             </span>
           </div>
@@ -198,10 +198,10 @@ export const AIWorkspaceView: React.FC<AIWorkspaceViewProps> = ({
         {/* Sub-tabs */}
         <div className="flex items-center gap-1 border-t border-slate-200/80 mt-6 pt-3 overflow-x-auto">
           {[
-            { id: 'chat', label: 'AI Chat & Copilot', icon: Bot },
+            { id: 'chat', label: 'Finai Assistant', icon: Bot },
             { id: 'reasoner', label: 'Tax Act 2025 Simulator', icon: Calculator },
-            { id: 'insights', label: 'Proactive AI Insights', icon: Lightbulb },
-            { id: 'alerts', label: 'Statutory AI Alerts', icon: AlertTriangle },
+            { id: 'insights', label: 'Financial Health Signals', icon: Lightbulb },
+            { id: 'alerts', label: 'Statutory Alerts', icon: AlertTriangle },
             { id: 'history', label: 'Advisory Query History', icon: History },
           ].map((tab) => {
             const Icon = tab.icon;
@@ -233,8 +233,8 @@ export const AIWorkspaceView: React.FC<AIWorkspaceViewProps> = ({
               <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
               <span className="font-bold text-emerald-900">
                 {transactions.length > 0
-                  ? `Active Statement Grounding: ${transactions.length} verified transactions loaded`
-                  : 'Statement Grounding: Ready for bank statement upload'}
+                  ? `Finai Statement Grounding: ${transactions.length} verified transactions loaded`
+                  : 'Finai Statement Grounding: Ready for bank statement upload'}
               </span>
             </div>
             {transactions.length > 0 && (
@@ -248,11 +248,11 @@ export const AIWorkspaceView: React.FC<AIWorkspaceViewProps> = ({
 
           {/* Preset query chips */}
           <div className="p-3 bg-slate-50 border-b border-slate-200 flex items-center gap-2 overflow-x-auto text-xs">
-            <span className="text-slate-400 font-bold shrink-0">Quick Prompts:</span>
+            <span className="text-slate-500 font-bold shrink-0">Quick Prompts:</span>
             {[
-              'Summarize my bank statement transactions & cash flow',
+              'Comment on my recent transactions & spending',
+              'Comment on cash runway & burn rate',
               'What are my highest business expense categories?',
-              'Who are my top vendors & payables?',
               'Calculate tax on ₹18L income under 2025 Act',
               'Explain Section 43B(h) MSME 45-day rule',
             ].map((chip, idx) => (
@@ -260,7 +260,7 @@ export const AIWorkspaceView: React.FC<AIWorkspaceViewProps> = ({
                 key={idx}
                 type="button"
                 onClick={() => handleSend(chip)}
-                className="px-3 py-1 bg-white border border-slate-200 hover:border-emerald-500 hover:text-emerald-700 rounded-full text-slate-700 whitespace-nowrap text-xs font-medium cursor-pointer transition-colors shadow-2xs"
+                className="px-3 py-1 bg-white border border-slate-200 hover:border-emerald-500 hover:text-emerald-700 rounded-full text-slate-800 whitespace-nowrap text-xs font-medium cursor-pointer transition-colors shadow-2xs"
               >
                 {chip}
               </button>
@@ -268,7 +268,7 @@ export const AIWorkspaceView: React.FC<AIWorkspaceViewProps> = ({
           </div>
 
           {/* Messages list */}
-          <div className="flex-1 p-6 overflow-y-auto space-y-4">
+          <div className="flex-1 p-6 overflow-y-auto space-y-4 bg-slate-50/40">
             {messages.map((m) => (
               <div
                 key={m.id}
@@ -282,11 +282,11 @@ export const AIWorkspaceView: React.FC<AIWorkspaceViewProps> = ({
                 <div
                   className={`max-w-2xl rounded-2xl p-4 text-xs leading-relaxed space-y-2 ${
                     m.sender === 'user'
-                      ? 'bg-emerald-600 text-white'
-                      : 'bg-slate-50 border border-slate-200/90 text-slate-800'
+                      ? 'bg-slate-900 text-white shadow-2xs'
+                      : 'bg-white border border-slate-200 text-slate-900 shadow-2xs'
                   }`}
                 >
-                  <p className="whitespace-pre-wrap leading-relaxed text-slate-800 text-[13px] font-normal">{m.text}</p>
+                  <p className={`whitespace-pre-wrap leading-relaxed text-[13px] font-normal ${m.sender === 'user' ? 'text-white' : 'text-slate-800'}`}>{m.text}</p>
                   {m.statutoryBasis && (
                     <div className="pt-2 border-t border-slate-200/60 flex items-center justify-between text-[11px] text-slate-500">
                       <span className="font-semibold text-emerald-800">Statutory Citation: {m.statutoryBasis}</span>
@@ -294,7 +294,7 @@ export const AIWorkspaceView: React.FC<AIWorkspaceViewProps> = ({
                     </div>
                   )}
                   {m.actionRecommendation && (
-                    <div className="p-2.5 bg-emerald-100/60 text-emerald-950 rounded-xl font-bold flex items-center gap-1.5">
+                    <div className="p-2.5 bg-emerald-50 border border-emerald-200 text-emerald-950 rounded-xl font-bold flex items-center gap-1.5">
                       <CheckCircle2 className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
                       <span>Recommended: {m.actionRecommendation}</span>
                     </div>
@@ -303,15 +303,15 @@ export const AIWorkspaceView: React.FC<AIWorkspaceViewProps> = ({
               </div>
             ))}
             {isTyping && (
-              <div className="flex items-center gap-2 text-xs text-slate-500 italic p-2">
+              <div className="flex items-center gap-2 text-xs text-slate-600 italic p-2">
                 <Sparkles className="w-3.5 h-3.5 text-emerald-600 animate-spin" />
-                <span>Finaura AI is cross-referencing statutory rules...</span>
+                <span>Finai is cross-referencing statutory rules & analyzing finances...</span>
               </div>
             )}
           </div>
 
           {/* Input Box */}
-          <div className="p-4 border-t border-slate-200 bg-slate-50/50">
+          <div className="p-4 border-t border-slate-200 bg-white">
             <form
               onSubmit={(e) => {
                 e.preventDefault();
@@ -323,16 +323,16 @@ export const AIWorkspaceView: React.FC<AIWorkspaceViewProps> = ({
                 type="text"
                 value={inputQuery}
                 onChange={(e) => setInputQuery(e.target.value)}
-                placeholder="Ask about GST, TDS, advance tax, deductions, or business compliance..."
-                className="flex-1 px-4 py-3 bg-white border border-slate-300 rounded-xl text-xs font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                placeholder="Ask Finai about your transactions, spending, cash runway, tax deductions, or GST..."
+                className="flex-1 px-4 py-3 bg-slate-50 focus:bg-white border border-slate-300 rounded-xl text-xs font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500 text-slate-900 placeholder:text-slate-400"
               />
               <button
                 type="submit"
-                disabled={!inputQuery.trim()}
-                className="px-5 py-3 bg-slate-900 hover:bg-slate-800 disabled:opacity-40 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-2xs transition-all"
+                disabled={!inputQuery.trim() || isTyping}
+                className="px-4 py-3 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold transition-all disabled:opacity-40 flex items-center gap-1.5 cursor-pointer shadow-xs"
               >
+                <span>Send</span>
                 <Send className="w-3.5 h-3.5" />
-                <span>Ask</span>
               </button>
             </form>
           </div>

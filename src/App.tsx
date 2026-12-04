@@ -917,9 +917,10 @@ export default function App() {
             type="button"
             onClick={() => handleOpenAI()}
             className="p-1.5 bg-emerald-950 text-emerald-300 border border-emerald-800 rounded-lg text-xs flex items-center gap-1 font-bold cursor-pointer"
+            title="Chat with Finai"
           >
             <Sparkles className="w-3.5 h-3.5" />
-            <span>AI</span>
+            <span>Finai</span>
           </button>
           <button
             type="button"

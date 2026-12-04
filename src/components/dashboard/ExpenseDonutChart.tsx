@@ -19,8 +19,8 @@ export const ExpenseDonutChart: React.FC<ExpenseDonutChartProps> = ({
   ];
 
   // SVG Donut calculation
-  const size = 160;
-  const strokeWidth = 18;
+  const size = 120;
+  const strokeWidth = 14;
   const radius = (size - strokeWidth) / 2;
   const circumference = 2 * Math.PI * radius;
 
@@ -32,7 +32,7 @@ export const ExpenseDonutChart: React.FC<ExpenseDonutChartProps> = ({
   const gap = 3; // Gap between arcs
 
   return (
-    <div className={`rounded-2xl p-5 shadow-xl flex flex-col justify-between h-full transition-colors ${
+    <div className={`rounded-2xl p-4 sm:p-5 shadow-xl flex flex-col justify-between h-full transition-colors overflow-hidden ${
       isLight
         ? 'bg-white border border-slate-200 text-slate-900 shadow-sm'
         : 'bg-[#121c2e] border border-[#1e2f47] text-white shadow-xl'
@@ -52,9 +52,9 @@ export const ExpenseDonutChart: React.FC<ExpenseDonutChartProps> = ({
       </div>
 
       {/* Donut Visual and Legend Grid */}
-      <div className="flex items-center justify-between gap-4 my-auto py-1">
+      <div className="flex items-center justify-between gap-3 sm:gap-4 my-auto py-1 min-w-0 overflow-hidden">
         {/* SVG Circular Donut */}
-        <div className="relative w-32 h-32 shrink-0 flex items-center justify-center">
+        <div className="relative w-24 h-24 sm:w-28 sm:h-28 shrink-0 flex items-center justify-center">
           <svg className="w-full h-full transform -rotate-90" viewBox={`0 0 ${size} ${size}`}>
             {/* Background Track */}
             <circle
@@ -111,25 +111,30 @@ export const ExpenseDonutChart: React.FC<ExpenseDonutChartProps> = ({
 
           {/* Central Percentage */}
           <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-            <span className={`text-xl font-black font-geist tracking-tight ${isLight ? 'text-slate-900' : 'text-slate-100'}`}>
+            <span className={`text-lg sm:text-xl font-black font-geist tracking-tight ${isLight ? 'text-slate-900' : 'text-slate-100'}`}>
               68%
             </span>
-            <span className={`text-[9px] uppercase font-bold ${isLight ? 'text-slate-500' : 'text-slate-400'}`}>
+            <span className={`text-[8px] sm:text-[9px] uppercase font-bold ${isLight ? 'text-slate-500' : 'text-slate-400'}`}>
               Primary
             </span>
           </div>
         </div>
 
         {/* Legend Column */}
-        <div className="flex-1 space-y-2 text-xs">
+        <div className="flex-1 min-w-0 space-y-2 text-xs">
           {categories.map((cat, idx) => (
-            <div key={idx} className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-1.5 min-w-0">
+            <div key={idx} className="flex items-center justify-between gap-2 min-w-0 w-full">
+              <div className="flex items-center gap-1.5 min-w-0 flex-1 overflow-hidden">
                 <span
                   className="w-2 h-2 rounded-full shrink-0"
                   style={{ backgroundColor: cat.color }}
                 />
-                <span className={`text-[11px] truncate ${isLight ? 'text-slate-700' : 'text-slate-300'}`}>
+                <span
+                  title={cat.label}
+                  className={`text-[11px] font-medium block truncate max-w-full ${
+                    isLight ? 'text-slate-700' : 'text-slate-300'
+                  }`}
+                >
                   {cat.label}
                 </span>
               </div>

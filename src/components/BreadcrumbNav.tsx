@@ -118,16 +118,16 @@ const TAB_METADATA: Record<NavTab, TabMeta> = {
     description: 'Verified Chartered Accountants on demand for statutory audits & filing',
   },
   ai: {
-    label: 'Ask Finaura AI',
-    category: 'Statutory Copilot',
+    label: 'Finai Assistant',
+    category: 'Financial Intelligence',
     icon: Sparkles,
-    description: 'Gemini 3.7 AI Tax Reasoner, Section 43B(h) simulator & smart spend insights',
+    description: 'Conversational assistant, live business commentary & Income Tax Act 2025 reasoner',
   },
   ask_ai: {
-    label: 'Ask Finaura AI',
-    category: 'Statutory Copilot',
+    label: 'Finai Assistant',
+    category: 'Financial Intelligence',
     icon: Sparkles,
-    description: 'Gemini 3.7 AI Tax Reasoner, Section 43B(h) simulator & smart spend insights',
+    description: 'Conversational assistant, live business commentary & Income Tax Act 2025 reasoner',
   },
   calendar: {
     label: 'Statutory Calendar',
@@ -297,14 +297,15 @@ export const BreadcrumbNav: React.FC<BreadcrumbNavProps> = ({
             />
           </div>
 
-          {/* Quick Ask AI button */}
+          {/* Quick Ask AI button -> Finai */}
           <button
             type="button"
             onClick={() => onOpenAI()}
-            className="px-3 py-1.5 bg-slate-900 hover:bg-black text-white rounded-lg text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-xs transition-all active:scale-95"
+            className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-xs shadow-emerald-700/20 border border-emerald-500/40 transition-all active:scale-95"
+            title="Chat with Finai"
           >
-            <Sparkles className="w-3.5 h-3.5 text-emerald-400" />
-            <span>Ask AI</span>
+            <Sparkles className="w-3.5 h-3.5 text-white" />
+            <span>Finai</span>
           </button>
 
           {/* Notifications bell */}

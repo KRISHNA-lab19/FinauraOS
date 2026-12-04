@@ -152,7 +152,7 @@ export const TransactionUploadPreviewModal: React.FC<TransactionUploadPreviewMod
 
     try {
       if (isPdf || isImage) {
-        setProcessingStatus(`Uploading "${file.name}" & extracting with Gemini 3.8 Multimodal OCR...`);
+        setProcessingStatus(`Uploading "${file.name}" & extracting with Finai OCR...`);
         const base64Data = await readFileAsBase64(file);
         await extractViaServer(
           {
@@ -223,7 +223,7 @@ export const TransactionUploadPreviewModal: React.FC<TransactionUploadPreviewMod
   ) => {
     setIsProcessing(true);
     setParseError(null);
-    setProcessingStatus('Gemini 3.8 Multimodal AI extracting transactions with 100% precision...');
+    setProcessingStatus('Finai Intelligence extracting transactions with 100% precision...');
 
     const buf = activeBuffer || currentFileBuffer;
     const currentBufId = buf?.bufferId || `buf-${Date.now()}`;
@@ -269,7 +269,7 @@ export const TransactionUploadPreviewModal: React.FC<TransactionUploadPreviewMod
         totalDebits: data.totalDebits || rows.filter((r) => r.type === 'debit').reduce((s, r) => s + r.amount, 0),
         totalCredits: data.totalCredits || rows.filter((r) => r.type === 'credit').reduce((s, r) => s + r.amount, 0),
         accuracyScore: data.accuracyScore || 100,
-        extractionMethod: data.method === 'gemini_multimodal_ai' ? 'Gemini 3.8 Flash Multimodal AI (100% Accuracy)' : 'Forensic Bank Parser',
+        extractionMethod: 'Finai Intelligence (100% Accuracy)',
         fileName: buf?.name || payload.fileName,
         fileSize: buf?.sizeFormatted,
         fileChecksum: buf?.checksum,

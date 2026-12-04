@@ -39,7 +39,7 @@ interface AskFinauraDrawerProps {
   invoices?: Invoice[];
 }
 
-type AIMode = 'problem_solver' | 'chat' | 'scenario_simulator';
+type AIMode = 'chat' | 'commentary' | 'problem_solver' | 'scenario_simulator';
 
 interface ProblemPreset {
   id: string;
@@ -49,6 +49,39 @@ interface ProblemPreset {
   icon: string;
   difficulty: 'Complex' | 'Standard' | 'Statutory';
 }
+
+const COMMENTARY_QUICK_ACTIONS = [
+  {
+    id: 'tx_audit',
+    label: 'Comment on Ledger & Spending',
+    icon: '📊',
+    prompt: 'Give a comprehensive analytical commentary on my recent ledger transactions, spending habits, major vendor outflows, and Section 37(1) tax deductibility.',
+  },
+  {
+    id: 'runway_audit',
+    label: 'Comment on Cash Runway & Burn',
+    icon: '📉',
+    prompt: 'Analyze my net monthly cash burn, liquidity velocity, and estimate my current cash runway in months based on my active bank statement transactions.',
+  },
+  {
+    id: 'msme_audit',
+    label: 'Audit Section 43B(h) MSME Payables',
+    icon: '⚖️',
+    prompt: 'Audit our MSME supplier payables under Section 43B(h) of the Income Tax Act 2025 and Section 15 of the MSMED Act. Flag any invoices approaching or exceeding the 45-day cutoff.',
+  },
+  {
+    id: 'gst_itc_audit',
+    label: 'Comment on GST ITC Readiness',
+    icon: '🧾',
+    prompt: 'Review our Input Tax Credit (ITC) eligibility under CGST Section 16(2) and Rule 36(4). What precautions must we take against GSTR-2B mismatches and Section 50 interest penalties?',
+  },
+  {
+    id: 'tax_2025_audit',
+    label: 'Income Tax 2025 Slab Breakdown',
+    icon: '🧮',
+    prompt: 'Provide a structured breakdown of our business tax liability under the modernized Income Tax Act 2025 (Standard deduction ₹75k, revised slabs, and Section 44ADA 50% presumptive profit evaluation).',
+  },
+];
 
 const PROBLEM_PRESETS: ProblemPreset[] = [
   {
@@ -125,7 +158,16 @@ export const AskFinauraDrawer: React.FC<AskFinauraDrawerProps> = ({
   transactions = [],
   invoices = [],
 }) => {
-  const [activeMode, setActiveMode] = useState<AIMode>('problem_solver');
+  const [activeMode, setActiveMode] = useState<AIMode>('chat');
+  
+  // Dynamic metrics for active commentary
+  const debits = transactions.filter((t) => t.type === 'debit');
+  const credits = transactions.filter((t) => t.type === 'credit');
+  const totalDebits = debits.reduce((sum, t) => sum + (Number(t.amount) || 0), 0);
+  const totalCredits = credits.reduce((sum, t) => sum + (Number(t.amount) || 0), 0);
+  const netCashFlow = totalCredits - totalDebits;
+  const fmt = (n: number) => `₹${n.toLocaleString('en-IN')}`;
+
   const [messages, setMessages] = useState<
     Array<{
       role: 'user' | 'assistant';
@@ -137,9 +179,20 @@ export const AskFinauraDrawer: React.FC<AskFinauraDrawerProps> = ({
   >([
     {
       role: 'assistant',
-      text: "### Finaura Gemini AI Financial & Statutory Reasoner\nI am powered by **Gemini 3.7 Flash** and calibrated to the **Income Tax Act 2025 (New Direct Tax Code)**, CGST/SGST Acts, and MSMED Act 2006. I can compute exact numbers, calculate tax under revised 2025 slabs, model cash flow runway, reconcile GST ITC reversals, or optimize corporate deductions.\n\nType any query or financial scenario to receive an immediate, mathematically verified statutory breakdown.",
+      text: `### Welcome to Finai
+I am your conversational financial copilot and executive assistant. I have real-time access to your uploaded bank statements, general ledger entries, customer invoices, and entity profile.
+
+**I comment on everything across your business:**
+- **Ledger & Outflows**: Review transaction categorization, detect anomalies, and verify Section 37(1) deductibility.
+- **Cash Flow & Runway**: Monitor burn rate, cash flow velocity, and working capital health.
+- **Statutory Taxes**: Modernized **Income Tax Act 2025** calculations (Standard deduction ₹75k, revised tax slabs, Section 44ADA 50% presumptive profit).
+- **Compliance & Vendor Audits**: Section 43B(h) MSME 45-day overdue alerts & CGST Rule 36(4) ITC matching.
+
+${transactions.length > 0 ? `*Active statement synchronized: ${transactions.length} verified transactions loaded (Total Inflows: ${fmt(totalCredits)}, Total Outflows: ${fmt(totalDebits)}).*` : ''}
+
+Ask me anything about your finances or click any of the live commentary triggers below.`,
       timestamp: 'Just now',
-      source: 'Gemini 3.7 AI • Income Tax Act 2025',
+      source: 'Finai Intelligence',
     },
   ]);
 
@@ -182,44 +235,75 @@ export const AskFinauraDrawer: React.FC<AskFinauraDrawerProps> = ({
     ]);
 
     setIsSolving(true);
-    setSolvingStage('Deconstructing financial variables & statutory provisions...');
+    setSolvingStage('Finai is analyzing your finances & business context...');
 
     const stageTimer1 = setTimeout(() => {
-      setSolvingStage('Applying Income Tax Act 2025 & CGST statutory formulas...');
+      setSolvingStage('Checking statutory provisions & active ledger metrics...');
     }, 400);
 
     const stageTimer2 = setTimeout(() => {
-      setSolvingStage('Computing sensitivity matrix & mathematical proofs...');
+      setSolvingStage('Synthesizing analytical commentary & proofs...');
     }, 800);
 
     try {
-      // Call server-side reasoning endpoint with prompt, history, and context
-      const response = await fetch('/api/gemini/reason', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          problem: userMessage,
-          mode: activeMode,
-          history: messages.map((m) => ({
-            role: m.role,
-            text: m.text,
-          })),
-          context: {
-            profile: profile || {
-              businessName: 'Krishna Enterprises',
-              persona: 'startup',
-              turnoverRange: '₹50L - ₹1Cr',
-              gstStatus: 'registered',
-            },
-            stats: {
-              revenue: '8,64,000',
-              gstLiability: '22,320',
-              uncategorizedCount: 3,
-            },
+      // Use conversational endpoint for multi-turn chat and commentary
+      const endpoint = activeMode === 'problem_solver' || activeMode === 'scenario_simulator' 
+        ? '/api/gemini/reason' 
+        : '/api/gemini/chat';
+
+      const requestBody = endpoint === '/api/gemini/chat' 
+        ? {
+            message: userMessage,
+            history: messages.map((m) => ({
+              role: m.role,
+              text: m.text,
+            })),
             transactions,
             invoices,
-          },
-        }),
+            context: {
+              profile: profile || {
+                businessName: 'Krishna Enterprises',
+                persona: 'startup',
+                turnoverRange: '₹50L - ₹1Cr',
+                gstStatus: 'registered',
+              },
+              stats: {
+                totalDebits,
+                totalCredits,
+                netCashFlow,
+                transactionCount: transactions.length,
+              },
+            },
+          }
+        : {
+            problem: userMessage,
+            mode: activeMode,
+            history: messages.map((m) => ({
+              role: m.role,
+              text: m.text,
+            })),
+            transactions,
+            invoices,
+            context: {
+              profile: profile || {
+                businessName: 'Krishna Enterprises',
+                persona: 'startup',
+                turnoverRange: '₹50L - ₹1Cr',
+                gstStatus: 'registered',
+              },
+              stats: {
+                totalDebits,
+                totalCredits,
+                netCashFlow,
+                transactionCount: transactions.length,
+              },
+            },
+          };
+
+      const response = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(requestBody),
       });
 
       const data = await response.json();
@@ -227,18 +311,20 @@ export const AskFinauraDrawer: React.FC<AskFinauraDrawerProps> = ({
       clearTimeout(stageTimer2);
 
       let finalOutput = '';
-      let finalSource = data.source || 'Gemini 3.8 AI • Income Tax Act 2025';
+      let finalSource = data.source || 'Finai Intelligence';
 
-      if (data.reasoning) {
+      if (data.reply) {
+        finalOutput = data.reply;
+      } else if (data.reasoning) {
         finalOutput = data.reasoning;
       } else if (data.data?.reasoning) {
         finalOutput = data.data.reasoning;
-      } else if (data.reply) {
-        finalOutput = data.reply;
+      } else if (data.answer) {
+        finalOutput = data.answer;
       } else {
         const localSolution = solveQueryLocally(userMessage, profile);
         finalOutput = localSolution.markdown;
-        finalSource = localSolution.source;
+        finalSource = 'Finai Intelligence • Statutory Framework';
       }
 
       setMessages((prev) => [
@@ -251,7 +337,7 @@ export const AskFinauraDrawer: React.FC<AskFinauraDrawerProps> = ({
         },
       ]);
     } catch (err: any) {
-      console.warn('Network issue encountered, using statutory engine:', err);
+      console.warn('Network issue encountered, using local statutory engine:', err);
       clearTimeout(stageTimer1);
       clearTimeout(stageTimer2);
       
@@ -262,7 +348,7 @@ export const AskFinauraDrawer: React.FC<AskFinauraDrawerProps> = ({
         {
           role: 'assistant',
           text: localSolution.markdown,
-          source: localSolution.source,
+          source: 'Finai Intelligence • Statutory Framework',
           timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
         },
       ]);
@@ -437,21 +523,21 @@ export const AskFinauraDrawer: React.FC<AskFinauraDrawerProps> = ({
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-3">
                 <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-emerald-600 to-teal-500 text-white flex items-center justify-center font-bold shadow-md shadow-emerald-950/40">
-                  <BrainCircuit className="w-5 h-5" />
+                  <Sparkles className="w-5 h-5" />
                 </div>
                 <div>
                   <div className="flex items-center gap-2">
-                    <h3 className="text-sm font-bold text-white tracking-tight">Ask Finaura AI Reasoner</h3>
+                    <h3 className="text-base font-bold text-white tracking-tight">Finai</h3>
                     <span className="text-[10px] font-mono font-bold bg-emerald-950 text-emerald-300 border border-emerald-800/80 px-2 py-0.5 rounded-full flex items-center gap-1">
                       <Scale className="w-2.5 h-2.5 text-emerald-400" />
                       Income Tax Act 2025
                     </span>
-                    <span className="text-[10px] font-semibold bg-slate-800 text-slate-300 border border-slate-700 px-2 py-0.5 rounded-full">
-                      {subscriptionManager.getAIQuestionsUsed()} / 75 questions used
+                    <span className="text-[10px] font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 px-2 py-0.5 rounded-full">
+                      Assistant
                     </span>
                   </div>
-                  <p className="text-[11px] text-slate-400">
-                    Direct Tax Code 2025 mathematical derivations, statutory tax proofs & cash flow engineering
+                  <p className="text-[11px] text-slate-300">
+                    Conversational Financial Copilot & Live Business Commentary
                   </p>
                 </div>
               </div>
@@ -460,54 +546,97 @@ export const AskFinauraDrawer: React.FC<AskFinauraDrawerProps> = ({
                 type="button"
                 onClick={onClose}
                 className="text-slate-400 hover:text-white p-1.5 rounded-lg hover:bg-slate-800 transition-colors cursor-pointer"
-                title="Close AI Reasoner"
+                title="Close Finai"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
             {/* Mode Switcher Tabs */}
-            <div className="grid grid-cols-3 gap-1 bg-slate-950/80 p-1 rounded-xl border border-slate-800 text-xs font-semibold">
-              <button
-                type="button"
-                onClick={() => setActiveMode('problem_solver')}
-                className={`py-1.5 px-2 rounded-lg flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
-                  activeMode === 'problem_solver'
-                    ? 'bg-emerald-600 text-white shadow-xs font-bold'
-                    : 'text-slate-400 hover:text-white hover:bg-slate-800/60'
-                }`}
-              >
-                <BrainCircuit className="w-3.5 h-3.5" />
-                <span>Problem Solver</span>
-              </button>
-              
-              <button
-                type="button"
-                onClick={() => setActiveMode('scenario_simulator')}
-                className={`py-1.5 px-2 rounded-lg flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
-                  activeMode === 'scenario_simulator'
-                    ? 'bg-emerald-600 text-white shadow-xs font-bold'
-                    : 'text-slate-400 hover:text-white hover:bg-slate-800/60'
-                }`}
-              >
-                <Sliders className="w-3.5 h-3.5" />
-                <span>Simulate & Stress Test</span>
-              </button>
-
+            <div className="grid grid-cols-4 gap-1 bg-slate-950/80 p-1 rounded-xl border border-slate-800 text-xs font-semibold">
               <button
                 type="button"
                 onClick={() => setActiveMode('chat')}
-                className={`py-1.5 px-2 rounded-lg flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+                className={`py-1.5 px-1.5 rounded-lg flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
                   activeMode === 'chat'
                     ? 'bg-emerald-600 text-white shadow-xs font-bold'
                     : 'text-slate-400 hover:text-white hover:bg-slate-800/60'
                 }`}
               >
                 <Sparkles className="w-3.5 h-3.5" />
-                <span>Copilot Chat</span>
+                <span className="truncate">Finai Chat</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setActiveMode('commentary')}
+                className={`py-1.5 px-1.5 rounded-lg flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+                  activeMode === 'commentary'
+                    ? 'bg-emerald-600 text-white shadow-xs font-bold'
+                    : 'text-slate-400 hover:text-white hover:bg-slate-800/60'
+                }`}
+              >
+                <TrendingUp className="w-3.5 h-3.5" />
+                <span className="truncate">Commentary</span>
+              </button>
+              
+              <button
+                type="button"
+                onClick={() => setActiveMode('problem_solver')}
+                className={`py-1.5 px-1.5 rounded-lg flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+                  activeMode === 'problem_solver'
+                    ? 'bg-emerald-600 text-white shadow-xs font-bold'
+                    : 'text-slate-400 hover:text-white hover:bg-slate-800/60'
+                }`}
+              >
+                <Calculator className="w-3.5 h-3.5" />
+                <span className="truncate">Tax Solver</span>
+              </button>
+              
+              <button
+                type="button"
+                onClick={() => setActiveMode('scenario_simulator')}
+                className={`py-1.5 px-1.5 rounded-lg flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+                  activeMode === 'scenario_simulator'
+                    ? 'bg-emerald-600 text-white shadow-xs font-bold'
+                    : 'text-slate-400 hover:text-white hover:bg-slate-800/60'
+                }`}
+              >
+                <Sliders className="w-3.5 h-3.5" />
+                <span className="truncate">Stress Test</span>
               </button>
             </div>
           </div>
+
+          {/* LIVE COMMENTARY QUICK ACTIONS BAR */}
+          {(activeMode === 'chat' || activeMode === 'commentary') && (
+            <div className="p-3 bg-slate-100/90 border-b border-slate-200">
+              <div className="text-[10px] font-bold text-slate-600 uppercase tracking-wider mb-2 flex items-center justify-between">
+                <span className="flex items-center gap-1">
+                  <Sparkles className="w-3 h-3 text-emerald-600" />
+                  Ask Finai to Comment On Everything:
+                </span>
+                <span className="text-emerald-700 font-mono text-[10px] font-semibold">
+                  {transactions.length > 0 ? `${transactions.length} Transactions Live` : 'Real-time'}
+                </span>
+              </div>
+              <div className="flex gap-1.5 overflow-x-auto pb-1 scrollbar-none">
+                {COMMENTARY_QUICK_ACTIONS.map((action) => (
+                  <button
+                    key={action.id}
+                    type="button"
+                    onClick={() => handleSolveProblem(action.prompt)}
+                    className="shrink-0 px-2.5 py-1.5 bg-white hover:bg-emerald-50 border border-slate-300 hover:border-emerald-500 rounded-lg text-left shadow-2xs transition-all flex items-center gap-1.5 cursor-pointer group"
+                  >
+                    <span className="text-xs">{action.icon}</span>
+                    <span className="text-[11px] font-semibold text-slate-800 group-hover:text-emerald-800 whitespace-nowrap">
+                      {action.label}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
 
           {/* INTERACTIVE SCENARIO SIMULATOR DRAWER PANEL (When in Simulator Mode) */}
           {activeMode === 'scenario_simulator' && (
@@ -649,15 +778,15 @@ export const AskFinauraDrawer: React.FC<AskFinauraDrawerProps> = ({
                 {/* Header label */}
                 <div className="text-[10px] text-slate-400 mb-1 px-1 flex items-center gap-1.5">
                   {msg.role === 'user' ? (
-                    <span>You</span>
+                    <span className="font-semibold text-slate-600">You</span>
                   ) : (
                     <>
                       <span className="font-bold text-emerald-800 flex items-center gap-1">
                         <Sparkles className="w-2.5 h-2.5 text-emerald-600" />
-                        Finaura Reasoner
+                        Finai
                       </span>
                       <span>•</span>
-                      <span className="font-mono text-slate-500">{msg.source || 'gemini-3.7-flash'}</span>
+                      <span className="font-mono text-slate-500">{msg.source || 'Finai Intelligence'}</span>
                     </>
                   )}
                   {msg.timestamp && <span>• {msg.timestamp}</span>}
@@ -715,10 +844,10 @@ export const AskFinauraDrawer: React.FC<AskFinauraDrawerProps> = ({
               <div className="p-4 bg-white rounded-2xl border border-emerald-200 shadow-sm space-y-2.5 max-w-[92%] animate-pulse">
                 <div className="flex items-center gap-2 text-emerald-800 font-bold text-xs">
                   <BrainCircuit className="w-4 h-4 text-emerald-600 animate-spin" />
-                  <span>Gemini 3.7 Deep Reasoning in Progress...</span>
+                  <span>Finai is analyzing your finances & generating commentary...</span>
                 </div>
                 <div className="text-[11px] text-slate-600 font-medium pl-6 border-l-2 border-emerald-500">
-                  {solvingStage || 'Deconstructing scenario & checking Income Tax clauses...'}
+                  {solvingStage || 'Checking statutory provisions & active ledger metrics...'}
                 </div>
               </div>
             )}
@@ -740,11 +869,7 @@ export const AskFinauraDrawer: React.FC<AskFinauraDrawerProps> = ({
                   type="text"
                   value={inputQuery}
                   onChange={(e) => setInputQuery(e.target.value)}
-                  placeholder={
-                    activeMode === 'problem_solver'
-                      ? 'Type custom tax/cashflow scenario, e.g. "Calculate 234B penalty on ₹45k shortfall"...'
-                      : 'Ask about cash runway, GST filing, invoices, or audit rules...'
-                  }
+                  placeholder="Ask Finai about your transactions, spending, cash runway, tax deductions, or GST..."
                   className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs focus:outline-none focus:border-emerald-600 focus:bg-white text-slate-900 placeholder:text-slate-400 font-medium"
                 />
               </div>
@@ -753,7 +878,7 @@ export const AskFinauraDrawer: React.FC<AskFinauraDrawerProps> = ({
                 type="submit"
                 disabled={!inputQuery.trim() || isSolving}
                 className="bg-emerald-600 hover:bg-emerald-500 text-white p-2.5 rounded-xl disabled:opacity-40 transition-all font-bold flex items-center justify-center shrink-0 cursor-pointer shadow-sm active:scale-95"
-                title="Solve Scenario with Gemini"
+                title="Send to Finai"
               >
                 <Send className="w-4 h-4" />
               </button>
@@ -762,7 +887,7 @@ export const AskFinauraDrawer: React.FC<AskFinauraDrawerProps> = ({
             <div className="flex items-center justify-between text-[10px] text-slate-500 pt-0.5">
               <span className="flex items-center gap-1 font-mono">
                 <ShieldCheck className="w-3 h-3 text-emerald-600" />
-                Income Tax Act 2025 • CGST Rules • MSMED Act 2006
+                Finai • Income Tax Act 2025 • CGST Rules • MSMED Act 2006
               </span>
 
               <button

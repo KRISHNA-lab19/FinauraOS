@@ -182,7 +182,7 @@ export async function parseBankStatementPdf(
   const onProgress = options?.onProgress;
 
   try {
-    onProgress?.('Preparing document for Gemini AI extraction...');
+    onProgress?.('Preparing document for Finai extraction...');
 
     let fileData: string;
     let mimeType = 'application/pdf';
@@ -201,7 +201,7 @@ export async function parseBankStatementPdf(
       fileData = await convertPdfToBase64(input);
     }
 
-    onProgress?.('Analyzing bank statement with Gemini 3.8 Flash multimodal reasoning...');
+    onProgress?.('Analyzing bank statement with Finai multimodal intelligence...');
 
     // Call the dedicated full-stack server endpoint
     const response = await fetch('/api/pdf-parse/extract', {

@@ -243,7 +243,7 @@ export const UploadDocumentModal: React.FC<UploadDocumentModalProps> = ({
     setFileSize(`${(file.size / (1024 * 1024)).toFixed(2)} MB`);
     setUploadError(null);
     setIsAiProcessing(true);
-    setProcessingStage('Analyzing document structure with Gemini 3.8 Flash...');
+    setProcessingStage('Analyzing document structure with Finai Intelligence...');
     setStep(2);
 
     try {
@@ -366,7 +366,7 @@ export const UploadDocumentModal: React.FC<UploadDocumentModalProps> = ({
         totalDebits: typeof statementMetadata.totalDebits === 'number' ? statementMetadata.totalDebits : computedDebits,
         totalCredits: typeof statementMetadata.totalCredits === 'number' ? statementMetadata.totalCredits : computedCredits,
         accuracyScore: 100,
-        extractionMethod: 'Gemini AI Multimodal Extraction',
+        extractionMethod: 'Finai Multimodal Extraction',
       });
     }
 
@@ -577,7 +577,7 @@ export const UploadDocumentModal: React.FC<UploadDocumentModalProps> = ({
               <div className="w-14 h-14 rounded-2xl bg-emerald-600 text-white flex items-center justify-center mx-auto animate-pulse shadow-sm">
                 <Sparkles className="w-7 h-7" />
               </div>
-              <h4 className="text-base font-bold text-slate-900">Gemini AI Statement Extraction...</h4>
+              <h4 className="text-base font-bold text-slate-900">Finai Statement Extraction...</h4>
               <p className="text-xs text-slate-600 max-w-sm mx-auto font-medium">
                 {processingStage}
               </p>
@@ -599,7 +599,7 @@ export const UploadDocumentModal: React.FC<UploadDocumentModalProps> = ({
                   </span>
                 </div>
                 <p className="text-xs text-emerald-800">
-                  {fileName} was analyzed with Gemini AI multimodal reasoning. Ready to sync with General Ledger.
+                  {fileName} was analyzed with Finai multimodal intelligence. Ready to sync with General Ledger.
                 </p>
                 {statementMetadata.bankName && (
                   <div className="pt-1.5 flex flex-wrap gap-2 text-[11px]">

@@ -300,7 +300,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   <span>Statutory Data Isolation & Privacy</span>
                 </div>
                 <p className="text-slate-600 leading-relaxed">
-                  Financial records are isolated per entity with role-based access. Gemini 3.7 AI operates server-side with strict parameters.
+                  Financial records are isolated per entity with role-based access. Finai operates server-side with strict parameters.
                 </p>
               </div>
             </div>

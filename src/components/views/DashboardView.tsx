@@ -199,7 +199,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 </button>
               )}
 
-              {/* Ask AI Pill */}
+              {/* Ask Finai Pill */}
               <button
                 type="button"
                 onClick={() => onOpenAI('Give me an executive summary of my financial health and upcoming statutory deadlines')}
@@ -208,7 +208,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     ? 'bg-[#131d30] border-[#1e2f47] text-slate-300 hover:text-emerald-400 hover:border-emerald-500/40'
                     : 'bg-slate-100 border-slate-300 text-slate-700 hover:text-slate-900 hover:bg-slate-200'
                 }`}
-                title="Ask Finaura AI"
+                title="Finai Intelligence"
               >
                 <Sparkles className={`w-4 h-4 ${themeMode === 'cyber_mint' ? 'text-emerald-400' : 'text-emerald-600'}`} />
               </button>

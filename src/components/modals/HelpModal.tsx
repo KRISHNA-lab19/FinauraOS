@@ -52,7 +52,7 @@ export const HelpModal: React.FC<HelpModalProps> = ({
                 <Sparkles className="w-5 h-5" />
               </div>
               <div>
-                <h4 className="text-xs font-bold text-emerald-950">Instant AI Statutory Copilot</h4>
+                <h4 className="text-xs font-bold text-emerald-950">Ask Finai Copilot</h4>
                 <p className="text-[11px] text-emerald-800">Ask any GST, TDS, Section 43B(h), or Tax Act 2025 question</p>
               </div>
             </div>

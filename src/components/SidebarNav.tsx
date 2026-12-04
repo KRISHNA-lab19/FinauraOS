@@ -440,24 +440,26 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
           {!isCollapsed && <span className="truncate">Documents</span>}
         </button>
 
-        {/* 🤖 6. AI (Expandable) */}
+        {/* 🤖 6. FINAI (Expandable) */}
         <div>
           <div
             onClick={() => onNavigate('ai')}
             className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
               isTabActive('ai', ['ask_ai'])
-                ? 'bg-slate-800 text-white border border-slate-700/80'
+                ? 'bg-slate-800 text-white border border-emerald-500/40 shadow-xs'
                 : 'text-slate-300 hover:text-white hover:bg-slate-800/60'
             }`}
-            title="AI - Ask Finaura, AI insights and AI alerts"
+            title="Finai - Financial AI Copilot & Commentary Assistant"
           >
             <div className="flex items-center gap-3 min-w-0">
-              <Sparkles className="w-4 h-4 text-emerald-400 shrink-0" />
+              <div className="w-5 h-5 rounded-lg bg-emerald-500/20 border border-emerald-500/30 text-emerald-400 flex items-center justify-center shrink-0">
+                <Sparkles className="w-3.5 h-3.5" />
+              </div>
               {!isCollapsed && (
                 <div className="flex items-center gap-2 truncate">
-                  <span className="truncate">AI Intelligence</span>
-                  <span className="text-[9px] font-extrabold uppercase px-1.5 py-0.2 bg-emerald-500/20 text-emerald-300 rounded border border-emerald-500/30">
-                    Live
+                  <span className="truncate tracking-tight font-bold">Finai</span>
+                  <span className="text-[9px] font-extrabold uppercase px-1.5 py-0.5 bg-emerald-500/20 text-emerald-300 rounded border border-emerald-500/30">
+                    Assistant
                   </span>
                 </div>
               )}
@@ -467,7 +469,7 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
               <button
                 type="button"
                 onClick={(e) => toggleCategory('ai', e)}
-                aria-label={expandedCategories.ai ? "Collapse AI Intelligence section" : "Expand AI Intelligence section"}
+                aria-label={expandedCategories.ai ? "Collapse Finai section" : "Expand Finai section"}
                 aria-expanded={!!expandedCategories.ai}
                 className="p-1 text-slate-400 hover:text-white rounded cursor-pointer"
               >
@@ -483,10 +485,10 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
           {!isCollapsed && expandedCategories.ai && (
             <div className="ml-4 pl-3 border-l border-slate-800 my-1 space-y-0.5">
               {[
-                { id: 'chat', label: 'Ask Finaura Chat' },
-                { id: 'reasoner', label: 'Tax Act 2025 Reasoner' },
-                { id: 'insights', label: 'Proactive Insights' },
-                { id: 'alerts', label: 'AI Alerts' },
+                { id: 'chat', label: 'Finai Assistant' },
+                { id: 'commentary', label: 'Live Business Commentary' },
+                { id: 'reasoner', label: 'Tax Act 2025 Solver' },
+                { id: 'insights', label: 'Financial Health Signals' },
               ].map((sub) => (
                 <button
                   key={sub.id}
