@@ -26,8 +26,8 @@ import {
   ArrowUpRight,
 } from 'lucide-react';
 import { NavTab, BusinessProfile, Transaction, Invoice } from '../types';
-import { solveQueryLocally } from '../utils/statutorySolver';
 import { subscriptionManager } from '../lib/subscription';
+import { sendAiChatMessage, AiAssistantMode } from '../lib/aiClient';
 
 interface AskFinauraDrawerProps {
   isOpen: boolean;
@@ -39,7 +39,7 @@ interface AskFinauraDrawerProps {
   invoices?: Invoice[];
 }
 
-type AIMode = 'chat' | 'commentary' | 'problem_solver' | 'scenario_simulator';
+type AIMode = 'chat' | 'compliance' | 'problem_solver' | 'scenario_simulator';
 
 interface ProblemPreset {
   id: string;
@@ -50,36 +50,57 @@ interface ProblemPreset {
   difficulty: 'Complex' | 'Standard' | 'Statutory';
 }
 
-const COMMENTARY_QUICK_ACTIONS = [
+const FINANCIAL_ANALYST_ACTIONS = [
   {
-    id: 'tx_audit',
-    label: 'Comment on Ledger & Spending',
+    id: 'revenue_analysis',
+    label: 'Revenue Analysis',
+    icon: '📈',
+    prompt: 'Analyze my actual authorised revenue inflows, paid invoices, pending receivables, and top revenue drivers.',
+  },
+  {
+    id: 'expense_analysis',
+    label: 'Expense Breakdown',
     icon: '📊',
-    prompt: 'Give a comprehensive analytical commentary on my recent ledger transactions, spending habits, major vendor outflows, and Section 37(1) tax deductibility.',
+    prompt: 'Break down my actual business expenses by category and vendor, and highlight cost optimization opportunities.',
   },
   {
-    id: 'runway_audit',
-    label: 'Comment on Cash Runway & Burn',
-    icon: '📉',
-    prompt: 'Analyze my net monthly cash burn, liquidity velocity, and estimate my current cash runway in months based on my active bank statement transactions.',
+    id: 'profit_margins',
+    label: 'Profit Margins',
+    icon: '💹',
+    prompt: 'Calculate my net profit and profit margin percentage from my authorised financial data and explain key margin drivers.',
   },
   {
-    id: 'msme_audit',
-    label: 'Audit Section 43B(h) MSME Payables',
-    icon: '⚖️',
-    prompt: 'Audit our MSME supplier payables under Section 43B(h) of the Income Tax Act 2025 and Section 15 of the MSMED Act. Flag any invoices approaching or exceeding the 45-day cutoff.',
+    id: 'cashflow_insights',
+    label: 'Cash Flow & Insights',
+    icon: '💧',
+    prompt: 'Analyze my net cash flow, monthly inflow vs outflow trend, and provide actionable financial insights.',
   },
+];
+
+const COMPLIANCE_QUICK_ACTIONS = [
   {
-    id: 'gst_itc_audit',
-    label: 'Comment on GST ITC Readiness',
+    id: 'gst_query',
+    label: 'GST & ITC Rules',
     icon: '🧾',
-    prompt: 'Review our Input Tax Credit (ITC) eligibility under CGST Section 16(2) and Rule 36(4). What precautions must we take against GSTR-2B mismatches and Section 50 interest penalties?',
+    prompt: 'Review GST compliance requirements for my entity, including GSTR-1/2B/3B reconciliation, Section 16(2)(aa) ITC eligibility, and Rule 36(4).',
   },
   {
-    id: 'tax_2025_audit',
-    label: 'Income Tax 2025 Slab Breakdown',
+    id: 'tds_query',
+    label: 'TDS Deductions (194C/194J)',
+    icon: '📑',
+    prompt: 'Explain applicable TDS sections (194C, 194J, 194H, 194I, 194Q), threshold limits, monthly deposit dates, and quarterly 26Q filing rules.',
+  },
+  {
+    id: 'itr_query',
+    label: 'ITR & Tax Act 2025',
     icon: '🧮',
-    prompt: 'Provide a structured breakdown of our business tax liability under the modernized Income Tax Act 2025 (Standard deduction ₹75k, revised slabs, and Section 44ADA 50% presumptive profit evaluation).',
+    prompt: 'Explain ITR filing obligations, Income Tax Act 2025 slab rates, Section 44ADA/44AD presumptive eligibility, and Section 43B(h) MSME rules for my entity.',
+  },
+  {
+    id: 'mca_query',
+    label: 'MCA & ROC Filings',
+    icon: '🏛️',
+    prompt: 'Summarize mandatory MCA / ROC annual compliances (AOC-4, MGT-7/7A, DIR-3 KYC, LLP Form 8 & 11, AGM/Board timelines) applicable to my business structure.',
   },
 ];
 
@@ -180,25 +201,21 @@ export const AskFinauraDrawer: React.FC<AskFinauraDrawerProps> = ({
     {
       role: 'assistant',
       text: `### Welcome to Finai
-I am your conversational financial copilot and executive assistant. I have real-time access to your uploaded bank statements, general ledger entries, customer invoices, and entity profile.
+I connect directly to your authorised FinauraOS Supabase financial records and provide two specialized modes:
 
-**I comment on everything across your business:**
-- **Ledger & Outflows**: Review transaction categorization, detect anomalies, and verify Section 37(1) deductibility.
-- **Cash Flow & Runway**: Monitor burn rate, cash flow velocity, and working capital health.
-- **Statutory Taxes**: Modernized **Income Tax Act 2025** calculations (Standard deduction ₹75k, revised tax slabs, Section 44ADA 50% presumptive profit).
-- **Compliance & Vendor Audits**: Section 43B(h) MSME 45-day overdue alerts & CGST Rule 36(4) ITC matching.
+- **Financial Analyst**: Revenue analysis, expense breakdowns, profit margins, cash flow velocity, and actionable insights based strictly on your real ledger and invoices.
+- **Compliance Assistant**: Dedicated guidance for **GST** (GSTR-1/2B/3B, ITC), **TDS** (194C/194J/26Q), **ITR / Income Tax Act 2025**, and **MCA / ROC** filings.
 
-${transactions.length > 0 ? `*Active statement synchronized: ${transactions.length} verified transactions loaded (Total Inflows: ${fmt(totalCredits)}, Total Outflows: ${fmt(totalDebits)}).*` : ''}
-
-Ask me anything about your finances or click any of the live commentary triggers below.`,
+${transactions.length > 0 ? `*Active ledger synced: ${transactions.length} transactions (Inflows: ${fmt(totalCredits)}, Outflows: ${fmt(totalDebits)}).*` : '*No transactions recorded yet — add transactions, create invoices, or upload a bank statement for live financial analysis, or switch to Compliance for statutory guidance.*'}`,
       timestamp: 'Just now',
-      source: 'Finai Intelligence',
+      source: 'Finai Financial Analyst',
     },
   ]);
 
   const [inputQuery, setInputQuery] = useState('');
   const [isSolving, setIsSolving] = useState(false);
   const [solvingStage, setSolvingStage] = useState<string>('');
+  const [errorBanner, setErrorBanner] = useState<{ message: string; lastQuery: string } | null>(null);
   const [showThoughtProcess, setShowThoughtProcess] = useState<Record<number, boolean>>({});
   const [copiedIndex, setCopiedIndex] = useState<number | null>(null);
 
@@ -220,11 +237,28 @@ Ask me anything about your finances or click any of the live commentary triggers
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages, isSolving]);
 
+  const resolveAssistantMode = (mode: AIMode): AiAssistantMode => {
+    if (mode === 'compliance' || mode === 'problem_solver') return 'compliance';
+    return 'financial_analyst';
+  };
+
   const handleSolveProblem = async (query: string) => {
     if (!query.trim() || isSolving) return;
 
     const userMessage = query.trim();
+    const assistantMode = resolveAssistantMode(activeMode);
+
     setInputQuery('');
+    setErrorBanner(null);
+
+    const historySnapshot = messages
+      .slice(1) // exclude static welcome greeting
+      .slice(-8)
+      .map((m) => ({
+        role: m.role,
+        content: m.text,
+      }));
+
     setMessages((prev) => [
       ...prev,
       {
@@ -235,123 +269,46 @@ Ask me anything about your finances or click any of the live commentary triggers
     ]);
 
     setIsSolving(true);
-    setSolvingStage('Finai is analyzing your finances & business context...');
+    setSolvingStage(
+      assistantMode === 'compliance'
+        ? 'Checking entity GST, TDS, ITR & MCA statutory parameters...'
+        : 'Authorising session & loading your Supabase financial data...'
+    );
 
     const stageTimer1 = setTimeout(() => {
-      setSolvingStage('Checking statutory provisions & active ledger metrics...');
-    }, 400);
-
-    const stageTimer2 = setTimeout(() => {
-      setSolvingStage('Synthesizing analytical commentary & proofs...');
-    }, 800);
+      setSolvingStage(
+        assistantMode === 'compliance'
+          ? 'Evaluating statutory sections and filing rules...'
+          : 'Computing revenue, expense, margin & cash flow metrics...'
+      );
+    }, 500);
 
     try {
-      // Use conversational endpoint for multi-turn chat and commentary
-      const endpoint = activeMode === 'problem_solver' || activeMode === 'scenario_simulator' 
-        ? '/api/gemini/reason' 
-        : '/api/gemini/chat';
-
-      const requestBody = endpoint === '/api/gemini/chat' 
-        ? {
-            message: userMessage,
-            history: messages.map((m) => ({
-              role: m.role,
-              text: m.text,
-            })),
-            transactions,
-            invoices,
-            context: {
-              profile: profile || {
-                businessName: 'Krishna Enterprises',
-                persona: 'startup',
-                turnoverRange: '₹50L - ₹1Cr',
-                gstStatus: 'registered',
-              },
-              stats: {
-                totalDebits,
-                totalCredits,
-                netCashFlow,
-                transactionCount: transactions.length,
-              },
-            },
-          }
-        : {
-            problem: userMessage,
-            mode: activeMode,
-            history: messages.map((m) => ({
-              role: m.role,
-              text: m.text,
-            })),
-            transactions,
-            invoices,
-            context: {
-              profile: profile || {
-                businessName: 'Krishna Enterprises',
-                persona: 'startup',
-                turnoverRange: '₹50L - ₹1Cr',
-                gstStatus: 'registered',
-              },
-              stats: {
-                totalDebits,
-                totalCredits,
-                netCashFlow,
-                transactionCount: transactions.length,
-              },
-            },
-          };
-
-      const response = await fetch(endpoint, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(requestBody),
+      const data = await sendAiChatMessage({
+        message: userMessage,
+        assistantMode,
+        history: historySnapshot,
+        profile,
+        transactions,
+        invoices,
       });
 
-      const data = await response.json();
       clearTimeout(stageTimer1);
-      clearTimeout(stageTimer2);
-
-      let finalOutput = '';
-      let finalSource = data.source || 'Finai Intelligence';
-
-      if (data.reply) {
-        finalOutput = data.reply;
-      } else if (data.reasoning) {
-        finalOutput = data.reasoning;
-      } else if (data.data?.reasoning) {
-        finalOutput = data.data.reasoning;
-      } else if (data.answer) {
-        finalOutput = data.answer;
-      } else {
-        const localSolution = solveQueryLocally(userMessage, profile);
-        finalOutput = localSolution.markdown;
-        finalSource = 'Finai Intelligence • Statutory Framework';
-      }
+      subscriptionManager.incrementAIQuestionsUsed();
 
       setMessages((prev) => [
         ...prev,
         {
           role: 'assistant',
-          text: finalOutput,
-          source: finalSource,
+          text: data.reply,
+          source: data.source || (assistantMode === 'compliance' ? 'Finai Compliance Assistant' : 'Finai Financial Analyst'),
           timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
         },
       ]);
     } catch (err: any) {
-      console.warn('Network issue encountered, using local statutory engine:', err);
       clearTimeout(stageTimer1);
-      clearTimeout(stageTimer2);
-      
-      const localSolution = solveQueryLocally(userMessage, profile);
-      subscriptionManager.incrementAIQuestionsUsed();
-      setMessages((prev) => [
-        ...prev,
-        {
-          role: 'assistant',
-          text: localSolution.markdown,
-          source: 'Finai Intelligence • Statutory Framework',
-          timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-        },
-      ]);
+      const errMsg = err?.message || 'Unable to reach Finai AI service. Please try again.';
+      setErrorBanner({ message: errMsg, lastQuery: userMessage });
     } finally {
       setIsSolving(false);
       setSolvingStage('');
@@ -408,6 +365,20 @@ Ask me anything about your finances or click any of the live commentary triggers
     );
   };
 
+  const renderInlineBold = (input: string) => {
+    const parts = input.split(/(\*\*.*?\*\*)/g);
+    return parts.map((part, idx) => {
+      if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
+        return (
+          <strong key={idx} className="font-bold text-slate-950">
+            {part.slice(2, -2)}
+          </strong>
+        );
+      }
+      return <React.Fragment key={idx}>{part}</React.Fragment>;
+    });
+  };
+
   const renderFormattedMarkdown = (text: string) => {
     // Strip action tags for clean rendering
     const cleanText = text.replace(/\[ACTION:[a-z_]+\]/g, '').trim();
@@ -415,27 +386,30 @@ Ask me anything about your finances or click any of the live commentary triggers
     return (
       <div className="space-y-3 leading-relaxed text-slate-800 text-xs selection:bg-emerald-100">
         {cleanText.split('\n\n').map((paragraph, pIdx) => {
-          if (paragraph.startsWith('### ')) {
+          const trimmed = paragraph.trim();
+          if (!trimmed) return null;
+
+          if (trimmed.startsWith('### ') || trimmed.startsWith('## ') || trimmed.startsWith('# ')) {
+            const headingText = trimmed.replace(/^#{1,3}\s+/, '');
             return (
               <h4
                 key={pIdx}
                 className="text-xs font-bold text-slate-950 uppercase tracking-wide flex items-center gap-1.5 pt-1 border-b border-slate-200 pb-1"
               >
                 <Sparkles className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                <span>{paragraph.replace('### ', '')}</span>
+                <span>{headingText}</span>
               </h4>
             );
           }
-          if (paragraph.startsWith('#### ')) {
+          if (trimmed.startsWith('#### ')) {
             return (
               <h5 key={pIdx} className="text-xs font-bold text-slate-900 pt-0.5">
-                {paragraph.replace('#### ', '')}
+                {trimmed.replace('#### ', '')}
               </h5>
             );
           }
-          if (paragraph.startsWith('|') && paragraph.includes('|')) {
-            // Render table format
-            const rows = paragraph.split('\n').filter((r) => r.trim().startsWith('|'));
+          if (trimmed.startsWith('|') && trimmed.includes('|')) {
+            const rows = trimmed.split('\n').filter((r) => r.trim().startsWith('|'));
             if (rows.length >= 2) {
               const headers = rows[0]
                 .split('|')
@@ -455,7 +429,7 @@ Ask me anything about your finances or click any of the live commentary triggers
                       <tr>
                         {headers.map((h, hIdx) => (
                           <th key={hIdx} className="px-2.5 py-1.5">
-                            {h}
+                            {h.replace(/\*\*/g, '')}
                           </th>
                         ))}
                       </tr>
@@ -465,7 +439,7 @@ Ask me anything about your finances or click any of the live commentary triggers
                         <tr key={rIdx} className={rIdx % 2 === 0 ? 'bg-white' : 'bg-slate-50/60'}>
                           {bRow.map((cell, cIdx) => (
                             <td key={cIdx} className="px-2.5 py-1.5 font-medium text-slate-800">
-                              {cell.replace(/\*\*/g, '')}
+                              {renderInlineBold(cell)}
                             </td>
                           ))}
                         </tr>
@@ -476,23 +450,23 @@ Ask me anything about your finances or click any of the live commentary triggers
               );
             }
           }
-          if (paragraph.startsWith('- ') || paragraph.startsWith('* ')) {
+          if (trimmed.startsWith('- ') || trimmed.startsWith('* ')) {
             return (
               <ul key={pIdx} className="space-y-1.5 pl-4 list-disc marker:text-emerald-500 text-slate-700">
-                {paragraph.split('\n').map((item, itemIdx) => (
+                {trimmed.split('\n').map((item, itemIdx) => (
                   <li key={itemIdx} className="leading-normal">
-                    {item.replace(/^[-*]\s+/, '').replace(/\*\*(.*?)\*\*/g, '$1')}
+                    {renderInlineBold(item.replace(/^[-*]\s+/, ''))}
                   </li>
                 ))}
               </ul>
             );
           }
-          if (paragraph.startsWith('1. ') || paragraph.startsWith('2. ')) {
+          if (/^\d+\.\s+/.test(trimmed)) {
             return (
               <ol key={pIdx} className="space-y-1.5 pl-4 list-decimal marker:font-bold marker:text-slate-800 text-slate-700">
-                {paragraph.split('\n').map((item, itemIdx) => (
+                {trimmed.split('\n').map((item, itemIdx) => (
                   <li key={itemIdx} className="leading-normal">
-                    {item.replace(/^\d+\.\s+/, '').replace(/\*\*(.*?)\*\*/g, '$1')}
+                    {renderInlineBold(item.replace(/^\d+\.\s+/, ''))}
                   </li>
                 ))}
               </ol>
@@ -500,8 +474,8 @@ Ask me anything about your finances or click any of the live commentary triggers
           }
 
           return (
-            <p key={pIdx} className="leading-relaxed text-slate-700">
-              {paragraph.replace(/\*\*(.*?)\*\*/g, '$1')}
+            <p key={pIdx} className="leading-relaxed text-slate-700 whitespace-pre-line">
+              {renderInlineBold(trimmed)}
             </p>
           );
         })}
@@ -563,21 +537,21 @@ Ask me anything about your finances or click any of the live commentary triggers
                     : 'text-slate-400 hover:text-white hover:bg-slate-800/60'
                 }`}
               >
-                <Sparkles className="w-3.5 h-3.5" />
-                <span className="truncate">Finai Chat</span>
+                <TrendingUp className="w-3.5 h-3.5 shrink-0" />
+                <span className="truncate">Analyst</span>
               </button>
 
               <button
                 type="button"
-                onClick={() => setActiveMode('commentary')}
+                onClick={() => setActiveMode('compliance')}
                 className={`py-1.5 px-1.5 rounded-lg flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
-                  activeMode === 'commentary'
+                  activeMode === 'compliance'
                     ? 'bg-emerald-600 text-white shadow-xs font-bold'
                     : 'text-slate-400 hover:text-white hover:bg-slate-800/60'
                 }`}
               >
-                <TrendingUp className="w-3.5 h-3.5" />
-                <span className="truncate">Commentary</span>
+                <Scale className="w-3.5 h-3.5 shrink-0" />
+                <span className="truncate">Compliance</span>
               </button>
               
               <button
@@ -589,7 +563,7 @@ Ask me anything about your finances or click any of the live commentary triggers
                     : 'text-slate-400 hover:text-white hover:bg-slate-800/60'
                 }`}
               >
-                <Calculator className="w-3.5 h-3.5" />
+                <Calculator className="w-3.5 h-3.5 shrink-0" />
                 <span className="truncate">Tax Solver</span>
               </button>
               
@@ -602,26 +576,32 @@ Ask me anything about your finances or click any of the live commentary triggers
                     : 'text-slate-400 hover:text-white hover:bg-slate-800/60'
                 }`}
               >
-                <Sliders className="w-3.5 h-3.5" />
+                <Sliders className="w-3.5 h-3.5 shrink-0" />
                 <span className="truncate">Stress Test</span>
               </button>
             </div>
           </div>
 
-          {/* LIVE COMMENTARY QUICK ACTIONS BAR */}
-          {(activeMode === 'chat' || activeMode === 'commentary') && (
+          {/* QUICK ACTIONS BAR (Financial Analyst or Compliance Assistant) */}
+          {(activeMode === 'chat' || activeMode === 'compliance') && (
             <div className="p-3 bg-slate-100/90 border-b border-slate-200">
               <div className="text-[10px] font-bold text-slate-600 uppercase tracking-wider mb-2 flex items-center justify-between">
                 <span className="flex items-center gap-1">
                   <Sparkles className="w-3 h-3 text-emerald-600" />
-                  Ask Finai to Comment On Everything:
+                  {activeMode === 'compliance'
+                    ? 'Compliance Assistant (GST • TDS • ITR • MCA):'
+                    : 'Financial Analyst Quick Insights:'}
                 </span>
                 <span className="text-emerald-700 font-mono text-[10px] font-semibold">
-                  {transactions.length > 0 ? `${transactions.length} Transactions Live` : 'Real-time'}
+                  {activeMode === 'compliance'
+                    ? 'Indian Statutory Mode'
+                    : transactions.length > 0
+                    ? `${transactions.length} Authorised Records`
+                    : 'Authorised Data Mode'}
                 </span>
               </div>
               <div className="flex gap-1.5 overflow-x-auto pb-1 scrollbar-none">
-                {COMMENTARY_QUICK_ACTIONS.map((action) => (
+                {(activeMode === 'compliance' ? COMPLIANCE_QUICK_ACTIONS : FINANCIAL_ANALYST_ACTIONS).map((action) => (
                   <button
                     key={action.id}
                     type="button"
@@ -844,11 +824,36 @@ Ask me anything about your finances or click any of the live commentary triggers
               <div className="p-4 bg-white rounded-2xl border border-emerald-200 shadow-sm space-y-2.5 max-w-[92%] animate-pulse">
                 <div className="flex items-center gap-2 text-emerald-800 font-bold text-xs">
                   <BrainCircuit className="w-4 h-4 text-emerald-600 animate-spin" />
-                  <span>Finai is analyzing your finances & generating commentary...</span>
+                  <span>
+                    {activeMode === 'compliance' || activeMode === 'problem_solver'
+                      ? 'Finai Compliance Assistant is reviewing statutory regulations...'
+                      : 'Finai Financial Analyst is analyzing your authorised records...'}
+                  </span>
                 </div>
                 <div className="text-[11px] text-slate-600 font-medium pl-6 border-l-2 border-emerald-500">
-                  {solvingStage || 'Checking statutory provisions & active ledger metrics...'}
+                  {solvingStage || 'Preparing response...'}
                 </div>
+              </div>
+            )}
+
+            {/* ERROR HANDLING BANNER WITH RETRY */}
+            {errorBanner && !isSolving && (
+              <div className="p-3.5 bg-rose-50 border border-rose-200 rounded-xl flex items-start justify-between gap-3 text-xs text-rose-900">
+                <div className="flex items-start gap-2">
+                  <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                  <div>
+                    <p className="font-bold">Could not complete request</p>
+                    <p className="text-[11px] text-rose-800 mt-0.5">{errorBanner.message}</p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => handleSolveProblem(errorBanner.lastQuery)}
+                  className="px-2.5 py-1 bg-rose-600 hover:bg-rose-700 text-white rounded-lg text-[11px] font-bold shrink-0 cursor-pointer flex items-center gap-1"
+                >
+                  <RotateCcw className="w-3 h-3" />
+                  Retry
+                </button>
               </div>
             )}
 

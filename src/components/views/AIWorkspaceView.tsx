@@ -18,8 +18,11 @@ import {
   TrendingUp,
   TrendingDown,
   Receipt,
+  Scale,
+  RotateCcw,
 } from 'lucide-react';
 import { BusinessProfile, Transaction, Invoice } from '../../types';
+import { sendAiChatMessage, AiAssistantMode } from '../../lib/aiClient';
 
 interface AIWorkspaceViewProps {
   profile: BusinessProfile;
@@ -46,8 +49,10 @@ export const AIWorkspaceView: React.FC<AIWorkspaceViewProps> = ({
   onNavigate,
 }) => {
   const [activeSubTab, setActiveSubTab] = useState<'chat' | 'reasoner' | 'insights' | 'alerts' | 'history'>('chat');
+  const [assistantMode, setAssistantMode] = useState<AiAssistantMode>('financial_analyst');
   const [inputQuery, setInputQuery] = useState('');
   const [isTyping, setIsTyping] = useState(false);
+  const [chatError, setChatError] = useState<{ message: string; lastQuery: string } | null>(null);
 
   // Active statement metrics
   const debits = transactions.filter((t) => t.type === 'debit');
@@ -61,13 +66,13 @@ export const AIWorkspaceView: React.FC<AIWorkspaceViewProps> = ({
     {
       id: 'msg-1',
       sender: 'ai',
-      text: `Hello ${profile.contactName || 'Founder'}! I am Finai, your conversational financial copilot and executive assistant. ${
+      text: `Hello ${profile.contactName || 'Founder'}! I am **Finai**, connected to your authorised FinauraOS workspace. Switch between **Financial Analyst** (revenue, expenses, profit margins, cash flow & financial insights) and **Compliance Assistant** (GST, TDS, ITR & MCA queries).\n\n${
         transactions.length > 0
-          ? `I have connected your bank statement (${transactions.length} verified transactions loaded: Inflows ${fmt(totalCredits)}, Outflows ${fmt(totalDebits)}). I can comment on your spending, cash flow, calculate your tax under Income Tax Act 2025, or audit Section 43B(h) MSME compliance.`
-          : `I have calibrated your workspace for ${profile.businessName} (${profile.persona.toUpperCase()} • ${profile.state}) under the New Income Tax Act 2025, GST Rules, and Section 43B(h) MSME mandates. How can I assist your business today?`
+          ? `Active authorised records synced: **${transactions.length} transactions** (Inflows: **${fmt(totalCredits)}**, Outflows: **${fmt(totalDebits)}**).`
+          : `No transactions or invoices are recorded in ${profile.businessName || 'your workspace'} yet. Add entries or upload a bank statement for live financial analysis, or switch to Compliance Assistant for GST, TDS, ITR & MCA help.`
       }`,
-      timestamp: 'Today, 09:00 AM',
-      statutoryBasis: 'Finai Intelligence • Statutory Framework',
+      timestamp: 'Now',
+      statutoryBasis: 'Finai Financial Analyst',
     },
   ]);
 
@@ -76,8 +81,16 @@ export const AIWorkspaceView: React.FC<AIWorkspaceViewProps> = ({
   const [optedTaxRegime, setOptedTaxRegime] = useState<'new_2025' | 'sec_44ada'>('sec_44ada');
 
   const handleSend = async (queryText?: string) => {
-    const textToSend = queryText || inputQuery;
-    if (!textToSend.trim()) return;
+    const textToSend = (queryText ?? inputQuery).trim();
+    if (!textToSend || isTyping) return;
+
+    const historySnapshot = messages
+      .slice(1)
+      .slice(-8)
+      .map((m) => ({
+        role: (m.sender === 'user' ? 'user' : 'assistant') as 'user' | 'assistant',
+        content: m.text,
+      }));
 
     const userMsg: Message = {
       id: `usr-${Date.now()}`,
@@ -88,85 +101,132 @@ export const AIWorkspaceView: React.FC<AIWorkspaceViewProps> = ({
 
     setMessages((prev) => [...prev, userMsg]);
     setInputQuery('');
+    setChatError(null);
     setIsTyping(true);
 
     try {
-      const response = await fetch('/api/ask-finaura', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          prompt: textToSend,
-          businessProfile: profile,
-          transactions: transactions,
-          invoices: invoices,
-        }),
+      const data = await sendAiChatMessage({
+        message: textToSend,
+        assistantMode,
+        history: historySnapshot,
+        profile,
+        transactions,
+        invoices,
       });
 
-      if (response.ok) {
-        const data = await response.json();
-        const aiMsg: Message = {
-          id: `ai-${Date.now()}`,
-          sender: 'ai',
-          text: data.answer || data.explanation || 'Processed successfully.',
-          timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-          statutoryBasis: data.statutoryRule || 'Income Tax Act 2025 / CBIC Circulars',
-          actionRecommendation: data.recommendedAction,
-        };
-        setMessages((prev) => [...prev, aiMsg]);
-      } else {
-        throw new Error('API offline');
-      }
-    } catch (err) {
-      // Dynamic local statement-aware fallback
-      setTimeout(() => {
-        const q = textToSend.toLowerCase();
-        let replyText = '';
-        let rule = 'Income Tax Act 2025 Forensic Banking Engine';
-        let action = 'Check updated transactions in Finance Workspace.';
-
-        if (q.includes('statement') || q.includes('transaction') || q.includes('uploaded') || q.includes('import')) {
-          if (transactions.length > 0) {
-            replyText = `I have analyzed your statement data: you currently have **${transactions.length} verified transactions** in your ledger. Total deposits stand at **${fmt(totalCredits)}** and total payments at **${fmt(totalDebits)}**, yielding a net cash balance of **${netCashFlow >= 0 ? '+' : ''}${fmt(netCashFlow)}**. All records are synchronized with 100% forensic precision.`;
-            rule = 'General Ledger Audit & Bank Statement Extraction';
-            action = 'View line items in Finance > Transactions.';
-          } else {
-            replyText = 'No statement is currently uploaded. Upload your bank statement in the Documents Vault to unlock instant automated tax categorization and OCR forensic reconciliation.';
-            action = 'Upload statement in Documents tab.';
-          }
-        } else if (q.includes('spend') || q.includes('expense') || q.includes('cost') || q.includes('outgoing') || q.includes('debit')) {
-          const topVendors = debits.slice(0, 3).map((d) => `${d.vendor || d.description} (${fmt(d.amount)})`).join(', ');
-          replyText = `Your statement debits total **${fmt(totalDebits)}** across ${debits.length} payments${topVendors ? `, with major disbursements to ${topVendors}` : ''}. Under Section 37(1) of the Income Tax Act 2025, wholly and exclusively incurred business expenses are 100% tax deductible against your gross revenue.`;
-          rule = 'Income Tax Act 2025 Section 37(1) - Deductible Business Outflows';
-          action = 'Verify GST invoices in Finance > Expenses.';
-        } else if (q.includes('income') || q.includes('revenue') || q.includes('turnover') || q.includes('credit') || q.includes('deposit')) {
-          replyText = `Your bank statement captures **${fmt(totalCredits)}** in total customer deposits. If your gross receipts are up to ₹75 Lakhs with 95%+ digital payments, you qualify for Presumptive Taxation under Section 44ADA, declaring a flat 50% deemed profit with zero requirement for a CA audit.`;
-          rule = 'Section 44ADA / Section 44AD Presumptive Taxation';
-          action = 'Test scenarios in Tax Act 2025 Simulator.';
-        } else if (q.includes('vendor') || q.includes('msme') || q.includes('43b')) {
-          replyText = `Under Section 43B(h) and MSMED Act Section 15, payments to registered Micro and Small suppliers must be cleared within 45 days (or 15 days without contract). Overdue amounts are disallowed from your business deductions and added back to taxable income with 3x RBI bank rate penal interest (~19.5% p.a.).`;
-          rule = 'Section 43B(h) & MSMED Act 2006 Mandate';
-          action = 'Review vendor aging in Finance > Payables.';
-        } else if (q.includes('tax') || q.includes('slab') || q.includes('2025')) {
-          replyText = `Under the Income Tax Act 2025 new regime slabs: ₹0-4L (0%), ₹4-8L (5%), ₹8-12L (10%), ₹12-16L (15%), ₹16-20L (20%), ₹20-24L (25%), and >₹24L (30%). Incomes up to ₹12 Lakhs enjoy full Section 87A rebate. Standard deduction is ₹75,000.`;
-          rule = 'Income Tax Act 2025 Modernized Direct Tax Slabs';
-          action = 'Check Tax Center for quarterly advance tax installments.';
-        } else {
-          replyText = `I have evaluated your query for **${profile.businessName}** (${profile.persona.toUpperCase()} in ${profile.state}). ${transactions.length > 0 ? `Your ledger holds ${transactions.length} verified transactions (Inflows: ${fmt(totalCredits)}, Outflows: ${fmt(totalDebits)}). Feel free to ask me to analyze your bank statements, verify GST Input Tax Credits, or stress-test your cash runway.` : 'You can ask me to analyze your bank statements, calculate tax under 2025 slabs, or check compliance deadlines.'}`;
-        }
-
-        const fallbackMsg: Message = {
-          id: `ai-${Date.now()}`,
-          sender: 'ai',
-          text: replyText,
-          timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-          statutoryBasis: rule,
-          actionRecommendation: action,
-        };
-        setMessages((prev) => [...prev, fallbackMsg]);
-      }, 500);
+      const aiMsg: Message = {
+        id: `ai-${Date.now()}`,
+        sender: 'ai',
+        text: data.reply,
+        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        statutoryBasis:
+          data.source ||
+          (assistantMode === 'compliance'
+            ? 'Finai Compliance Assistant (GST • TDS • ITR • MCA)'
+            : 'Finai Financial Analyst'),
+        actionRecommendation:
+          assistantMode === 'compliance'
+            ? 'Verify statutory deadlines and consult a practicing CA/CS before filing.'
+            : data.analyticsSummary && data.analyticsSummary.transactionCount === 0
+            ? 'Upload a bank statement or add transactions in Finance Workspace to unlock full analytics.'
+            : undefined,
+      };
+      setMessages((prev) => [...prev, aiMsg]);
+    } catch (err: any) {
+      setChatError({
+        message: err?.message || 'Unable to generate AI response. Please try again.',
+        lastQuery: textToSend,
+      });
     } finally {
       setIsTyping(false);
     }
+  };
+
+  const renderInlineBold = (input: string) => {
+    const parts = input.split(/(\*\*.*?\*\*)/g);
+    return parts.map((part, idx) => {
+      if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
+        return (
+          <strong key={idx} className="font-bold text-slate-950">
+            {part.slice(2, -2)}
+          </strong>
+        );
+      }
+      return <React.Fragment key={idx}>{part}</React.Fragment>;
+    });
+  };
+
+  const renderReadableMessage = (text: string, isUser: boolean) => {
+    if (isUser) {
+      return <p className="whitespace-pre-wrap leading-relaxed text-[13px] font-normal text-white">{text}</p>;
+    }
+    return (
+      <div className="space-y-2.5 text-[13px] leading-relaxed text-slate-800">
+        {text.split('\n\n').map((block, bIdx) => {
+          const trimmed = block.trim();
+          if (!trimmed) return null;
+          if (/^#{1,4}\s+/.test(trimmed)) {
+            return (
+              <h4 key={bIdx} className="text-xs font-bold uppercase tracking-wide text-slate-950 border-b border-slate-200 pb-1">
+                {trimmed.replace(/^#{1,4}\s+/, '')}
+              </h4>
+            );
+          }
+          if (trimmed.startsWith('|') && trimmed.includes('|')) {
+            const rows = trimmed.split('\n').filter((r) => r.trim().startsWith('|'));
+            if (rows.length >= 2) {
+              const headers = rows[0].split('|').filter((c) => c.trim()).map((c) => c.trim());
+              const bodyRows = rows.slice(2).map((r) => r.split('|').filter((c) => c.trim()).map((c) => c.trim()));
+              return (
+                <div key={bIdx} className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
+                  <table className="w-full text-[11px] text-left">
+                    <thead className="bg-slate-100 text-slate-700 font-bold border-b border-slate-200">
+                      <tr>
+                        {headers.map((h, i) => (
+                          <th key={i} className="px-2.5 py-1.5">{h.replace(/\*\*/g, '')}</th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {bodyRows.map((row, rIdx) => (
+                        <tr key={rIdx} className={rIdx % 2 === 0 ? 'bg-white' : 'bg-slate-50/60'}>
+                          {row.map((cell, cIdx) => (
+                            <td key={cIdx} className="px-2.5 py-1.5 text-slate-800">{renderInlineBold(cell)}</td>
+                          ))}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              );
+            }
+          }
+          if (trimmed.startsWith('- ') || trimmed.startsWith('* ')) {
+            return (
+              <ul key={bIdx} className="space-y-1 pl-4 list-disc marker:text-emerald-500 text-slate-700">
+                {trimmed.split('\n').map((line, lIdx) => (
+                  <li key={lIdx}>{renderInlineBold(line.replace(/^[-*]\s+/, ''))}</li>
+                ))}
+              </ul>
+            );
+          }
+          if (/^\d+\.\s+/.test(trimmed)) {
+            return (
+              <ol key={bIdx} className="space-y-1 pl-4 list-decimal marker:font-bold text-slate-700">
+                {trimmed.split('\n').map((line, lIdx) => (
+                  <li key={lIdx}>{renderInlineBold(line.replace(/^\d+\.\s+/, ''))}</li>
+                ))}
+              </ol>
+            );
+          }
+          return (
+            <p key={bIdx} className="whitespace-pre-line text-slate-800">
+              {renderInlineBold(trimmed)}
+            </p>
+          );
+        })}
+      </div>
+    );
   };
 
   return (
@@ -227,35 +287,66 @@ export const AIWorkspaceView: React.FC<AIWorkspaceViewProps> = ({
       {/* Sub-tab 1: AI Chat */}
       {activeSubTab === 'chat' && (
         <div className="bg-white border border-slate-200 rounded-2xl shadow-2xs overflow-hidden flex flex-col h-[600px]">
-          {/* Statement Intelligence Connection Header */}
-          <div className="px-4 py-2.5 bg-emerald-50/70 border-b border-emerald-100 flex items-center justify-between text-xs">
+          {/* Mode Switcher & Grounding Header */}
+          <div className="px-4 py-2.5 bg-emerald-50/70 border-b border-emerald-100 flex flex-wrap items-center justify-between gap-2 text-xs">
             <div className="flex items-center gap-2">
               <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
               <span className="font-bold text-emerald-900">
-                {transactions.length > 0
-                  ? `Finai Statement Grounding: ${transactions.length} verified transactions loaded`
-                  : 'Finai Statement Grounding: Ready for bank statement upload'}
+                {assistantMode === 'compliance'
+                  ? 'Compliance Assistant: GST • TDS • ITR • MCA'
+                  : transactions.length > 0
+                  ? `Financial Analyst: ${transactions.length} authorised records synced`
+                  : 'Financial Analyst: Ready for your ledger & invoices'}
               </span>
             </div>
-            {transactions.length > 0 && (
-              <div className="hidden sm:flex items-center gap-3 text-[11px] font-medium text-emerald-800">
-                <span>Inflows: {fmt(totalCredits)}</span>
-                <span>Outflows: {fmt(totalDebits)}</span>
-                <span className="font-bold">Net: {fmt(netCashFlow)}</span>
-              </div>
-            )}
+
+            <div className="flex items-center gap-1.5 bg-white p-1 rounded-xl border border-emerald-200">
+              <button
+                type="button"
+                onClick={() => setAssistantMode('financial_analyst')}
+                className={`px-2.5 py-1 rounded-lg text-[11px] font-bold flex items-center gap-1 transition-all cursor-pointer ${
+                  assistantMode === 'financial_analyst'
+                    ? 'bg-slate-900 text-white shadow-2xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                <TrendingUp className="w-3 h-3" />
+                Financial Analyst
+              </button>
+              <button
+                type="button"
+                onClick={() => setAssistantMode('compliance')}
+                className={`px-2.5 py-1 rounded-lg text-[11px] font-bold flex items-center gap-1 transition-all cursor-pointer ${
+                  assistantMode === 'compliance'
+                    ? 'bg-emerald-600 text-white shadow-2xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                <Scale className="w-3 h-3" />
+                Compliance (GST/TDS/ITR/MCA)
+              </button>
+            </div>
           </div>
 
           {/* Preset query chips */}
           <div className="p-3 bg-slate-50 border-b border-slate-200 flex items-center gap-2 overflow-x-auto text-xs">
-            <span className="text-slate-500 font-bold shrink-0">Quick Prompts:</span>
-            {[
-              'Comment on my recent transactions & spending',
-              'Comment on cash runway & burn rate',
-              'What are my highest business expense categories?',
-              'Calculate tax on ₹18L income under 2025 Act',
-              'Explain Section 43B(h) MSME 45-day rule',
-            ].map((chip, idx) => (
+            <span className="text-slate-500 font-bold shrink-0">
+              {assistantMode === 'compliance' ? 'Compliance Topics:' : 'Quick Analysis:'}
+            </span>
+            {(assistantMode === 'compliance'
+              ? [
+                  'Explain GST ITC matching under Rule 36(4) & GSTR-2B',
+                  'What TDS rates apply under Sec 194C vs 194J?',
+                  'Summarize ITR deadlines & Income Tax Act 2025 slabs',
+                  'What are annual MCA / ROC filings for my entity?',
+                ]
+              : [
+                  'Analyze my revenue and top inflow sources',
+                  'Break down my expenses by category and vendor',
+                  'Calculate my net profit margin from real data',
+                  'Analyze my cash flow & pending receivables',
+                ]
+            ).map((chip, idx) => (
               <button
                 key={idx}
                 type="button"
@@ -286,17 +377,17 @@ export const AIWorkspaceView: React.FC<AIWorkspaceViewProps> = ({
                       : 'bg-white border border-slate-200 text-slate-900 shadow-2xs'
                   }`}
                 >
-                  <p className={`whitespace-pre-wrap leading-relaxed text-[13px] font-normal ${m.sender === 'user' ? 'text-white' : 'text-slate-800'}`}>{m.text}</p>
+                  {renderReadableMessage(m.text, m.sender === 'user')}
                   {m.statutoryBasis && (
                     <div className="pt-2 border-t border-slate-200/60 flex items-center justify-between text-[11px] text-slate-500">
-                      <span className="font-semibold text-emerald-800">Statutory Citation: {m.statutoryBasis}</span>
+                      <span className="font-semibold text-emerald-800">Source: {m.statutoryBasis}</span>
                       <span className="font-mono text-[10px]">{m.timestamp}</span>
                     </div>
                   )}
                   {m.actionRecommendation && (
                     <div className="p-2.5 bg-emerald-50 border border-emerald-200 text-emerald-950 rounded-xl font-bold flex items-center gap-1.5">
                       <CheckCircle2 className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
-                      <span>Recommended: {m.actionRecommendation}</span>
+                      <span>Note: {m.actionRecommendation}</span>
                     </div>
                   )}
                 </div>
@@ -305,7 +396,27 @@ export const AIWorkspaceView: React.FC<AIWorkspaceViewProps> = ({
             {isTyping && (
               <div className="flex items-center gap-2 text-xs text-slate-600 italic p-2">
                 <Sparkles className="w-3.5 h-3.5 text-emerald-600 animate-spin" />
-                <span>Finai is cross-referencing statutory rules & analyzing finances...</span>
+                <span>
+                  {assistantMode === 'compliance'
+                    ? 'Finai Compliance Assistant is checking GST, TDS, ITR & MCA rules...'
+                    : 'Finai Financial Analyst is analyzing your authorised Supabase data...'}
+                </span>
+              </div>
+            )}
+            {chatError && !isTyping && (
+              <div className="p-3.5 bg-rose-50 border border-rose-200 rounded-xl flex items-center justify-between gap-3 text-xs text-rose-900">
+                <div className="flex items-center gap-2">
+                  <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
+                  <span>{chatError.message}</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => handleSend(chatError.lastQuery)}
+                  className="px-3 py-1 bg-rose-600 hover:bg-rose-700 text-white rounded-lg text-[11px] font-bold shrink-0 cursor-pointer flex items-center gap-1"
+                >
+                  <RotateCcw className="w-3 h-3" />
+                  Retry
+                </button>
               </div>
             )}
           </div>
@@ -323,7 +434,11 @@ export const AIWorkspaceView: React.FC<AIWorkspaceViewProps> = ({
                 type="text"
                 value={inputQuery}
                 onChange={(e) => setInputQuery(e.target.value)}
-                placeholder="Ask Finai about your transactions, spending, cash runway, tax deductions, or GST..."
+                placeholder={
+                  assistantMode === 'compliance'
+                    ? 'Ask Finai Compliance Assistant about GST, TDS, ITR, or MCA filings...'
+                    : 'Ask Finai Financial Analyst about revenue, expenses, profit margins, or cash flow...'
+                }
                 className="flex-1 px-4 py-3 bg-slate-50 focus:bg-white border border-slate-300 rounded-xl text-xs font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500 text-slate-900 placeholder:text-slate-400"
               />
               <button

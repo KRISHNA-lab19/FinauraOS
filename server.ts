@@ -657,6 +657,7 @@ app.get('/api/health', (req, res) => {
   res.json({
     status: 'ok',
     hasGeminiKey: Boolean(process.env.GEMINI_API_KEY),
+    hasFreemodelKey: Boolean(process.env.FREEMODEL_API_KEY),
     supabaseConnected: Boolean(SUPABASE_URL && SUPABASE_SECRET_KEY),
     supabaseProject: 'vnopxarfmzzmygsqsdhq',
     backendSupabaseAdmin: Boolean(getSupabaseAdmin()),
@@ -1391,6 +1392,652 @@ Maintain conversational memory across turns. Cite specific numbers and Indian ta
       success: true,
       source: 'Finai Intelligence • Statutory Framework',
       reply: fallback,
+    });
+  }
+});
+
+// ============================================================================
+// FreeModel GPT-6.2 Astra Secure AI Route (/api/ai/chat)
+// ============================================================================
+
+const FREEMODEL_BASE_URL = (process.env.FREEMODEL_BASE_URL || 'https://freemodel.in/v1').replace(/\/+$/, '');
+const FREEMODEL_MODEL = process.env.FREEMODEL_MODEL || 'gpt-6.2-astra';
+
+type AiAssistantMode = 'financial_analyst' | 'compliance';
+
+interface RateLimitBucket {
+  minuteTimestamps: number[];
+  hourTimestamps: number[];
+}
+
+const aiChatRateBuckets = new Map<string, RateLimitBucket>();
+const AI_RATE_LIMIT_PER_MIN = 15;
+const AI_RATE_LIMIT_PER_HOUR = 120;
+
+function checkAiChatRateLimit(userId: string): {
+  allowed: boolean;
+  retryAfterSec?: number;
+  remainingPerMin: number;
+} {
+  const now = Date.now();
+  const oneMinuteAgo = now - 60_000;
+  const oneHourAgo = now - 3_600_000;
+
+  // Periodic cleanup if map grows large
+  if (aiChatRateBuckets.size > 1000) {
+    for (const [key, b] of aiChatRateBuckets.entries()) {
+      if (b.hourTimestamps.every((ts) => ts <= oneHourAgo)) {
+        aiChatRateBuckets.delete(key);
+      }
+    }
+  }
+
+  const bucket = aiChatRateBuckets.get(userId) || { minuteTimestamps: [], hourTimestamps: [] };
+  bucket.minuteTimestamps = bucket.minuteTimestamps.filter((ts) => ts > oneMinuteAgo);
+  bucket.hourTimestamps = bucket.hourTimestamps.filter((ts) => ts > oneHourAgo);
+
+  if (bucket.minuteTimestamps.length >= AI_RATE_LIMIT_PER_MIN) {
+    const oldest = bucket.minuteTimestamps[0];
+    const retryAfterSec = Math.max(1, Math.ceil((oldest + 60_000 - now) / 1000));
+    aiChatRateBuckets.set(userId, bucket);
+    return { allowed: false, retryAfterSec, remainingPerMin: 0 };
+  }
+
+  if (bucket.hourTimestamps.length >= AI_RATE_LIMIT_PER_HOUR) {
+    const oldest = bucket.hourTimestamps[0];
+    const retryAfterSec = Math.max(1, Math.ceil((oldest + 3_600_000 - now) / 1000));
+    aiChatRateBuckets.set(userId, bucket);
+    return { allowed: false, retryAfterSec, remainingPerMin: 0 };
+  }
+
+  bucket.minuteTimestamps.push(now);
+  bucket.hourTimestamps.push(now);
+  aiChatRateBuckets.set(userId, bucket);
+
+  return {
+    allowed: true,
+    remainingPerMin: Math.max(0, AI_RATE_LIMIT_PER_MIN - bucket.minuteTimestamps.length),
+  };
+}
+
+function createUserScopedSupabaseClient(accessToken: string) {
+  if (!SUPABASE_URL || !SUPABASE_PUBLISHABLE_KEY) return null;
+  return createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
+    auth: {
+      autoRefreshToken: false,
+      persistSession: false,
+    },
+    global: {
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+      },
+    },
+  });
+}
+
+async function verifyAuthenticatedSupabaseRequest(req: express.Request): Promise<{
+  user: { id: string; email?: string; user_metadata?: Record<string, any> } | null;
+  token: string | null;
+  error?: string;
+}> {
+  const authHeader = req.headers.authorization;
+  const token = authHeader?.startsWith('Bearer ') ? authHeader.slice(7).trim() : null;
+
+  if (!token) {
+    return { user: null, token: null, error: 'Missing Authorization Bearer token' };
+  }
+
+  const publicClient = getSupabaseServer();
+  const admin = getSupabaseAdmin();
+  const verifier = publicClient || admin;
+
+  if (!verifier) {
+    return { user: null, token: null, error: 'Authentication service is not configured' };
+  }
+
+  try {
+    let { data, error } = await verifier.auth.getUser(token);
+    if ((error?.message?.includes('API key') || !data?.user) && publicClient && admin && verifier === publicClient && error?.message?.includes('API key')) {
+      const adminAttempt = await admin.auth.getUser(token);
+      data = adminAttempt.data;
+      error = adminAttempt.error;
+    }
+    if (error || !data?.user) {
+      return { user: null, token: null, error: error?.message || 'Invalid or expired session token' };
+    }
+    return {
+      user: {
+        id: data.user.id,
+        email: data.user.email,
+        user_metadata: data.user.user_metadata,
+      },
+      token,
+    };
+  } catch (err: any) {
+    return { user: null, token: null, error: err?.message || 'Session verification failed' };
+  }
+}
+
+function sanitizeWorkspaceItems(rawItems: unknown, maxItems: number): any[] {
+  if (!Array.isArray(rawItems)) return [];
+  return rawItems.slice(0, maxItems).filter((item) => item && typeof item === 'object');
+}
+
+async function loadUserAuthorisedSupabaseData(
+  userId: string,
+  token: string,
+  sessionFallback?: { transactions?: unknown; invoices?: unknown; profile?: unknown }
+) {
+  const userClient = createUserScopedSupabaseClient(token);
+  let profileData: Record<string, any> | null = null;
+  let transactionsData: any[] = [];
+  let invoicesData: any[] = [];
+  let dataSource: 'supabase' | 'workspace_session' | 'supabase_empty' = 'supabase_empty';
+
+  if (userClient) {
+    const [profRes, txRes, invRes] = await Promise.allSettled([
+      userClient.from('profiles').select('*').eq('id', userId).maybeSingle(),
+      userClient.from('transactions').select('*').limit(300),
+      userClient.from('invoices').select('*').limit(200),
+    ]);
+
+    if (profRes.status === 'fulfilled') {
+      if (profRes.value.error) {
+        console.warn('Supabase profiles query warning:', profRes.value.error.message);
+      } else if (profRes.value.data) {
+        profileData = profRes.value.data;
+      }
+    }
+
+    if (txRes.status === 'fulfilled') {
+      if (txRes.value.error) {
+        console.warn('Supabase transactions query warning:', txRes.value.error.message);
+      } else if (Array.isArray(txRes.value.data)) {
+        // Defense-in-depth ownership check alongside Supabase RLS
+        transactionsData = txRes.value.data
+          .filter((row: any) => (!row.user_id && !row.owner_id) || row.user_id === userId || row.owner_id === userId)
+          .map((row: any) => ({
+            id: String(row.id),
+            date: String(row.date || '').slice(0, 10),
+            description: String(row.description || ''),
+            vendor: String(row.vendor || 'Unknown'),
+            amount: Number(row.amount) || 0,
+            type: row.type === 'credit' ? 'credit' : 'debit',
+            category: String(row.category || row.userCategory || row.suggestedCategory || 'General'),
+            gstEligible: row.gst_status === 'eligible' || Boolean(row.gstEligible),
+            status: String(row.status || 'approved'),
+          }));
+      }
+    }
+
+    if (invRes.status === 'fulfilled') {
+      if (invRes.value.error) {
+        console.warn('Supabase invoices query warning:', invRes.value.error.message);
+      } else if (Array.isArray(invRes.value.data)) {
+        invoicesData = invRes.value.data
+          .filter((row: any) => (!row.user_id && !row.owner_id) || row.user_id === userId || row.owner_id === userId)
+          .map((row: any) => ({
+            id: String(row.id),
+            invoiceNumber: String(row.invoice_number || row.invoiceNumber || `INV-${row.id}`),
+            clientName: String(row.client_name || row.clientName || 'Client'),
+            clientGstin: row.client_gstin || row.clientGstin || undefined,
+            date: String(row.issue_date || row.date || '').slice(0, 10),
+            dueDate: String(row.due_date || row.dueDate || '').slice(0, 10),
+            total: Number(row.amount ?? row.total) || 0,
+            status: String(row.status || 'sent'),
+          }));
+      }
+    }
+  }
+
+  if (transactionsData.length > 0 || invoicesData.length > 0) {
+    dataSource = 'supabase';
+  } else {
+    // Only if Supabase tables returned zero rows (e.g., freshly imported session ledger before table sync)
+    const sessionTx = sanitizeWorkspaceItems(sessionFallback?.transactions, 300).map((row: any, idx: number) => ({
+      id: String(row.id || `session-tx-${idx}`),
+      date: String(row.date || '').slice(0, 10),
+      description: String(row.description || '').slice(0, 200),
+      vendor: String(row.vendor || 'Unknown').slice(0, 120),
+      amount: Math.abs(Number(row.amount) || 0),
+      type: row.type === 'credit' ? 'credit' : 'debit',
+      category: String(row.userCategory || row.suggestedCategory || row.category || 'General').slice(0, 80),
+      gstEligible: Boolean(row.gstEligible),
+      status: String(row.status || 'approved'),
+    }));
+
+    const sessionInv = sanitizeWorkspaceItems(sessionFallback?.invoices, 200).map((row: any, idx: number) => ({
+      id: String(row.id || `session-inv-${idx}`),
+      invoiceNumber: String(row.invoiceNumber || `INV-${idx + 1}`).slice(0, 60),
+      clientName: String(row.clientName || 'Client').slice(0, 120),
+      clientGstin: row.clientGstin ? String(row.clientGstin).slice(0, 20) : undefined,
+      date: String(row.date || '').slice(0, 10),
+      dueDate: String(row.dueDate || '').slice(0, 10),
+      total: Math.abs(Number(row.total ?? row.amount) || 0),
+      status: String(row.status || 'sent'),
+    }));
+
+    if (sessionTx.length > 0 || sessionInv.length > 0) {
+      transactionsData = sessionTx;
+      invoicesData = sessionInv;
+      dataSource = 'workspace_session';
+    }
+  }
+
+  const clientProf = sessionFallback?.profile && typeof sessionFallback.profile === 'object' ? (sessionFallback.profile as Record<string, any>) : {};
+  const resolvedProfile = {
+    businessName: profileData?.business_name || clientProf.businessName || 'Not specified',
+    businessType: profileData?.business_type || clientProf.businessType || 'Not specified',
+    industry: profileData?.industry || clientProf.industry || 'Not specified',
+    state: profileData?.state || clientProf.state || 'India',
+    gstStatus: profileData?.gst_status || clientProf.gstStatus || 'unregistered',
+    gstin: profileData?.gstin || clientProf.gstin || undefined,
+    persona: profileData?.persona || clientProf.persona || 'business',
+    turnoverRange: profileData?.turnover_range || clientProf.turnoverRange || 'Not specified',
+  };
+
+  return {
+    profile: resolvedProfile,
+    transactions: transactionsData,
+    invoices: invoicesData,
+    dataSource,
+  };
+}
+
+function computeAuthorisedFinancialAnalytics(transactions: any[], invoices: any[]) {
+  const activeTx = transactions.filter((t) => t.status !== 'skipped');
+  const pendingReviewCount = activeTx.filter(
+    (t) => t.status === 'needs_review' || t.status === 'pending_review'
+  ).length;
+  const credits = activeTx.filter((t) => t.type === 'credit');
+  const debits = activeTx.filter((t) => t.type === 'debit');
+
+  const bankInflows = credits.reduce((sum, t) => sum + (Number(t.amount) || 0), 0);
+  const totalExpenses = debits.reduce((sum, t) => sum + (Number(t.amount) || 0), 0);
+
+  const paidInvoices = invoices.filter((inv) => inv.status === 'paid');
+  const pendingInvoices = invoices.filter((inv) => inv.status !== 'paid' && inv.status !== 'cancelled');
+  const overdueInvoices = invoices.filter((inv) => inv.status === 'overdue');
+
+  const paidInvoicesTotal = paidInvoices.reduce((sum, inv) => sum + (Number(inv.total) || 0), 0);
+  const pendingReceivables = pendingInvoices.reduce((sum, inv) => sum + (Number(inv.total) || 0), 0);
+  const overdueAmount = overdueInvoices.reduce((sum, inv) => sum + (Number(inv.total) || 0), 0);
+
+  const totalRevenue = bankInflows + paidInvoicesTotal;
+  const netProfit = totalRevenue - totalExpenses;
+  const profitMarginPct = totalRevenue > 0 ? Number(((netProfit / totalRevenue) * 100).toFixed(2)) : null;
+  const netCashFlow = bankInflows - totalExpenses;
+
+  const categoryTotals: Record<string, number> = {};
+  const vendorTotals: Record<string, number> = {};
+  let gstEligibleCount = 0;
+  let gstEligibleSpend = 0;
+
+  for (const t of debits) {
+    const amt = Number(t.amount) || 0;
+    const cat = t.category || 'General';
+    const ven = t.vendor || 'Unknown';
+    categoryTotals[cat] = (categoryTotals[cat] || 0) + amt;
+    vendorTotals[ven] = (vendorTotals[ven] || 0) + amt;
+    if (t.gstEligible) {
+      gstEligibleCount += 1;
+      gstEligibleSpend += amt;
+    }
+  }
+
+  const topCategories = Object.entries(categoryTotals)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 6)
+    .map(([category, amount]) => ({
+      category,
+      amount,
+      sharePct: totalExpenses > 0 ? Number(((amount / totalExpenses) * 100).toFixed(1)) : 0,
+    }));
+
+  const topVendors = Object.entries(vendorTotals)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 6)
+    .map(([vendor, amount]) => ({ vendor, amount }));
+
+  // Monthly breakdown based strictly on real transaction dates
+  const monthlyMap: Record<string, { inflows: number; outflows: number }> = {};
+  for (const t of activeTx) {
+    const monthKey = typeof t.date === 'string' && /^\d{4}-\d{2}/.test(t.date) ? t.date.slice(0, 7) : 'Unknown';
+    if (!monthlyMap[monthKey]) monthlyMap[monthKey] = { inflows: 0, outflows: 0 };
+    if (t.type === 'credit') monthlyMap[monthKey].inflows += Number(t.amount) || 0;
+    else monthlyMap[monthKey].outflows += Number(t.amount) || 0;
+  }
+
+  const monthlySeries = Object.entries(monthlyMap)
+    .filter(([k]) => k !== 'Unknown')
+    .sort((a, b) => a[0].localeCompare(b[0]))
+    .slice(-12)
+    .map(([month, vals]) => ({
+      month,
+      inflows: vals.inflows,
+      outflows: vals.outflows,
+      netCashFlow: vals.inflows - vals.outflows,
+    }));
+
+  const recentTransactions = [...activeTx]
+    .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')))
+    .slice(0, 15);
+
+  return {
+    transactionCount: activeTx.length,
+    pendingReviewCount,
+    invoiceCount: invoices.length,
+    paidInvoicesCount: paidInvoices.length,
+    creditCount: credits.length,
+    debitCount: debits.length,
+    bankInflows,
+    paidInvoicesTotal,
+    totalRevenue,
+    totalExpenses,
+    netProfit,
+    profitMarginPct,
+    netCashFlow,
+    pendingReceivables,
+    pendingInvoicesCount: pendingInvoices.length,
+    overdueInvoicesCount: overdueInvoices.length,
+    overdueAmount,
+    gstEligibleCount,
+    gstEligibleSpend,
+    topCategories,
+    topVendors,
+    monthlySeries,
+    recentTransactions,
+  };
+}
+
+function buildAiSystemPrompt(
+  assistantMode: AiAssistantMode,
+  userEmail: string | undefined,
+  profile: Record<string, any>,
+  analytics: ReturnType<typeof computeAuthorisedFinancialAnalytics>,
+  dataSource: string
+): string {
+  const fmt = (n: number) => `₹${Math.round(n).toLocaleString('en-IN')}`;
+  const hasFinancialData = analytics.transactionCount > 0 || analytics.invoiceCount > 0;
+
+  const entityHeader = `Authenticated User Entity Profile:
+- Business Name: ${profile.businessName}
+- Entity Type / Persona: ${profile.businessType} (${profile.persona})
+- Industry: ${profile.industry}
+- State: ${profile.state}
+- GST Status: ${profile.gstStatus}${profile.gstin ? ` (GSTIN: ${profile.gstin})` : ''}
+- Turnover Bracket: ${profile.turnoverRange}
+- Authorised Data Source: ${dataSource} (${userEmail || 'verified user'})`;
+
+  if (assistantMode === 'compliance') {
+    return `You are Finai Compliance Assistant, a dedicated Indian statutory compliance advisor built into FinauraOS.
+Never mention internal model names, providers, or API keys. Present yourself strictly as Finai Compliance Assistant.
+
+${entityHeader}
+
+SCOPE OF EXPERTISE (INDIAN STATUTORY COMPLIANCE):
+1. GST (CGST/SGST/IGST Act 2017 & Rules):
+   - GSTR-1, GSTR-2B, GSTR-3B reconciliation and filing timelines (11th / 20th / QRMP).
+   - Input Tax Credit (ITC) rules under Section 16(2)(aa) & Rule 36(4), blocked credits under Section 17(5), Reverse Charge Mechanism (RCM), e-Invoicing thresholds, and Section 50 interest (18% / 24%).
+2. TDS (Tax Deducted at Source):
+   - Section 194C (1% Ind/HUF, 2% Others), Section 194J (2% technical/call center, 10% professional), Section 194H, Section 194I, Section 194Q (0.1% > ₹50L), Section 194R (10% > ₹20k).
+   - Monthly challan deposits (7th of next month), quarterly returns (24Q, 26Q, 27Q), Form 16/16A, and Form 26AS / AIS reconciliation.
+3. ITR & Direct Tax (Income Tax Act 2025):
+   - Modernized tax slabs (0-4L: 0%, 4-8L: 5%, 8-12L: 10%, 12-16L: 15%, 16-20L: 20%, 20-24L: 25%, >24L: 30%), Standard Deduction ₹75,000, Section 87A rebate up to ₹12,00,000, 4% Health & Education Cess.
+   - Presumptive schemes: Section 44ADA (50% up to ₹75L), Section 44AD (6% digital / 8% non-digital up to ₹3Cr).
+   - Section 43B(h) MSME 45-day / 15-day payment disallowance & Section 208-211 Advance Tax schedule (15%/45%/75%/100%).
+4. MCA / ROC (Companies Act 2013 & LLP Act 2008):
+   - Annual filings: AOC-4, MGT-7 / MGT-7A, DIR-3 KYC, DPT-3, ADT-1, LLP Form 8 & Form 11, Board Meeting & AGM timelines.
+
+USER DATA GROUNDING (REAL AUTHORISED TOTALS ONLY):
+- Transactions recorded: ${analytics.transactionCount} (GST-eligible flagged outflows: ${analytics.gstEligibleCount} totaling ${fmt(analytics.gstEligibleSpend)})
+- Invoices recorded: ${analytics.invoiceCount} (Total paid: ${fmt(analytics.paidInvoicesTotal)}, Pending receivables: ${fmt(analytics.pendingReceivables)})
+
+RULES:
+- Cite specific Acts, Sections, Rules, and due dates accurately.
+- For GST, TDS, ITR, and MCA queries, clearly distinguish general guidance from verified statutory compliance requirements.
+- Show calculations and explain any assumptions explicitly.
+- Never invent financial figures or pretend the user has records they do not have.
+- Use simple, professional English and format responses cleanly with Markdown headings, bullet points, and tables where helpful.
+- Recommend Chartered Accountant (CA) / Company Secretary verification where necessary before filing or acting on statutory obligations.`;
+  }
+
+  const financialContextBlock = hasFinancialData
+    ? `AUTHORISED REAL FINANCIAL DATA SUMMARY:
+- Transactions Analyzed: ${analytics.transactionCount} (${analytics.creditCount} inflows, ${analytics.debitCount} outflows)
+- Invoices Analyzed: ${analytics.invoiceCount} (${analytics.pendingInvoicesCount} unpaid/pending, ${analytics.overdueInvoicesCount} overdue)
+- Total Revenue (Bank Inflows + Paid Invoices): ${fmt(analytics.totalRevenue)}
+  - Bank Credits / Deposits: ${fmt(analytics.bankInflows)}
+  - Paid Invoices: ${fmt(analytics.paidInvoicesTotal)}
+- Total Expenses (Debits): ${fmt(analytics.totalExpenses)}
+- Net Profit (Revenue - Expenses): ${fmt(analytics.netProfit)}
+- Profit Margin: ${analytics.profitMarginPct !== null ? `${analytics.profitMarginPct}%` : 'N/A (no revenue recorded)'}
+- Net Operating Cash Flow (Inflows - Expenses): ${fmt(analytics.netCashFlow)}
+- Pending Receivables: ${fmt(analytics.pendingReceivables)} (Overdue: ${fmt(analytics.overdueAmount)})
+- GST-Eligible Outflows Tagged: ${analytics.gstEligibleCount} transactions (${fmt(analytics.gstEligibleSpend)})
+
+TOP EXPENSE CATEGORIES:
+${analytics.topCategories.length > 0 ? analytics.topCategories.map((c) => `- ${c.category}: ${fmt(c.amount)} (${c.sharePct}%)`).join('\n') : '- None recorded'}
+
+TOP VENDORS / COUNTERPARTIES:
+${analytics.topVendors.length > 0 ? analytics.topVendors.map((v) => `- ${v.vendor}: ${fmt(v.amount)}`).join('\n') : '- None recorded'}
+
+MONTHLY CASH FLOW BREAKDOWN:
+${analytics.monthlySeries.length > 0 ? analytics.monthlySeries.map((m) => `- ${m.month}: Inflows ${fmt(m.inflows)} | Outflows ${fmt(m.outflows)} | Net ${fmt(m.netCashFlow)}`).join('\n') : '- Insufficient dated history'}
+
+RECENT TRANSACTIONS (UP TO 15):
+${analytics.recentTransactions.map((t) => `- ${t.date || 'N/A'} | ${t.type.toUpperCase()} | ${fmt(t.amount)} | ${t.vendor} | ${t.category} | ${t.description}`).join('\n')}`
+    : `AUTHORISED REAL FINANCIAL DATA SUMMARY:
+- Transactions Recorded: 0
+- Invoices Recorded: 0
+- No bank statements, ledger entries, or invoices exist in this user's authorised workspace yet.`;
+
+  return `You are Finai Financial Analyst, a professional financial analyst for Indian businesses embedded in FinauraOS.
+Never mention internal model names, providers, or API keys. Present yourself strictly as Finai Financial Analyst.
+
+${entityHeader}
+
+${financialContextBlock}
+
+CORE CAPABILITIES & RULES:
+1. Analyze ONLY the user's actual authorised financial information above and explain:
+   - Revenue analysis & inflow concentration
+   - Expenses, vendor spend & category drivers
+   - Profitability & profit margins
+   - Cash flow dynamics, monthly net surplus/burn, and pending receivables
+   - Actionable financial insights
+2. CALCULATION & ASSUMPTION TRANSPARENCY:
+   - Show calculations step-by-step and explain any assumptions clearly.
+   - For GST, TDS, ITR, and MCA queries, distinguish general guidance from verified compliance requirements, and recommend Chartered Accountant (CA) verification where necessary.
+3. STRICT NO-FABRICATION RULE:
+   - NEVER invent financial figures, transactions, vendor names, or metrics that are not present in the authorised summary above.
+   - If the user has 0 transactions and 0 invoices, explicitly state that no financial records have been added or uploaded yet, and explain what insights you can provide once they record transactions, create invoices, or upload a bank statement.
+4. Use simple, professional English with clean Markdown structure (headings, concise bullet points, bold key figures in INR ₹, and Markdown tables when helpful).`;
+}
+
+app.post('/api/ai/chat', async (req, res) => {
+  try {
+    // 1. Server-side authentication verification
+    const authResult = await verifyAuthenticatedSupabaseRequest(req);
+    if (!authResult.user || !authResult.token) {
+      res.status(401).json({
+        success: false,
+        error: authResult.error || 'Authentication required. Please sign in to use Finai.',
+      });
+      return;
+    }
+
+    // 2. Per-user API rate limiting
+    const rateCheck = checkAiChatRateLimit(authResult.user.id);
+    res.setHeader('X-RateLimit-Remaining', String(rateCheck.remainingPerMin));
+    if (!rateCheck.allowed) {
+      res.setHeader('Retry-After', String(rateCheck.retryAfterSec || 60));
+      res.status(429).json({
+        success: false,
+        error: `Too many requests. Please wait ${rateCheck.retryAfterSec || 60} seconds before trying again.`,
+        retryAfterSec: rateCheck.retryAfterSec,
+      });
+      return;
+    }
+
+    // 3. Validate request payload (supports both message/workspaceContext and question/financialContext)
+    const { message, question, history, assistantMode, workspaceContext, financialContext } = req.body || {};
+    const rawQuery = typeof message === 'string' && message.trim() ? message : question;
+    if (typeof rawQuery !== 'string' || !rawQuery.trim()) {
+      res.status(400).json({
+        success: false,
+        error: 'Please enter a question.',
+      });
+      return;
+    }
+
+    const sanitizedMessage = rawQuery.trim().slice(0, 4000);
+    const resolvedMode: AiAssistantMode =
+      assistantMode === 'compliance' ? 'compliance' : 'financial_analyst';
+
+    // 4. Verify FreeModel server API key (never exposed to frontend)
+    const freemodelApiKey = process.env.FREEMODEL_API_KEY;
+    if (!freemodelApiKey) {
+      res.status(503).json({
+        success: false,
+        error: 'AI API key is not configured. Please add FREEMODEL_API_KEY to your server environment secrets.',
+      });
+      return;
+    }
+
+    // 5. Fetch actual user-authorised Supabase financial data
+    const effectiveWorkspaceContext =
+      workspaceContext && typeof workspaceContext === 'object'
+        ? workspaceContext
+        : financialContext && typeof financialContext === 'object'
+        ? financialContext
+        : undefined;
+
+    const userData = await loadUserAuthorisedSupabaseData(
+      authResult.user.id,
+      authResult.token,
+      effectiveWorkspaceContext
+    );
+
+    const analytics = computeAuthorisedFinancialAnalytics(userData.transactions, userData.invoices);
+    const systemPrompt = buildAiSystemPrompt(
+      resolvedMode,
+      authResult.user.email,
+      userData.profile,
+      analytics,
+      userData.dataSource
+    );
+
+    // 6. Sanitize conversation history
+    const sanitizedHistory = Array.isArray(history)
+      ? history
+          .slice(-8)
+          .filter(
+            (h: any) =>
+              h &&
+              typeof h === 'object' &&
+              (h.role === 'user' || h.role === 'assistant') &&
+              typeof h.content === 'string' &&
+              h.content.trim().length > 0
+          )
+          .map((h: any) => ({
+            role: h.role as 'user' | 'assistant',
+            content: h.content.trim().slice(0, 2000),
+          }))
+      : [];
+
+    // 7. Call FreeModel OpenAI-compatible Chat Completions API
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 30_000);
+
+    let upstreamResponse: Response;
+    try {
+      upstreamResponse = await fetch(`${FREEMODEL_BASE_URL}/chat/completions`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${freemodelApiKey}`,
+        },
+        body: JSON.stringify({
+          model: FREEMODEL_MODEL,
+          messages: [
+            { role: 'system', content: systemPrompt },
+            ...sanitizedHistory,
+            { role: 'user', content: sanitizedMessage },
+          ],
+          temperature: 0.3,
+          max_tokens: 1400,
+        }),
+        signal: controller.signal,
+      });
+    } finally {
+      clearTimeout(timeoutId);
+    }
+
+    if (!upstreamResponse.ok) {
+      const errStatus = upstreamResponse.status;
+      let errMsg = `AI provider returned status ${errStatus}`;
+      try {
+        const errBody = await upstreamResponse.json();
+        if (errBody?.error?.message) errMsg = String(errBody.error.message);
+      } catch {
+        // Ignore parse failure
+      }
+      console.error(`FreeModel API upstream error (${errStatus}):`, errMsg);
+      res.status(errStatus === 429 ? 429 : 502).json({
+        success: false,
+        error:
+          errStatus === 429
+            ? 'AI provider rate limit reached. Please wait a moment and try again.'
+            : 'Unable to generate AI response at this moment. Please try again.',
+      });
+      return;
+    }
+
+    const completionData = await upstreamResponse.json();
+    const replyContent = completionData?.choices?.[0]?.message?.content;
+
+    if (typeof replyContent !== 'string' || !replyContent.trim()) {
+      res.status(502).json({
+        success: false,
+        error: 'Received an empty response from the AI service. Please try again.',
+      });
+      return;
+    }
+
+    const cleanReply = replyContent.trim();
+
+    res.json({
+      success: true,
+      reply: cleanReply,
+      answer: cleanReply,
+      assistantMode: resolvedMode,
+      source:
+        resolvedMode === 'compliance'
+          ? 'Finai Compliance Assistant (GST • TDS • ITR • MCA)'
+          : 'Finai Financial Analyst',
+      dataSource: userData.dataSource,
+      analyticsSummary: {
+        transactionCount: analytics.transactionCount,
+        invoiceCount: analytics.invoiceCount,
+        totalRevenue: analytics.totalRevenue,
+        totalExpenses: analytics.totalExpenses,
+        netProfit: analytics.netProfit,
+        profitMarginPct: analytics.profitMarginPct,
+        netCashFlow: analytics.netCashFlow,
+      },
+      rateLimit: {
+        remainingPerMin: rateCheck.remainingPerMin,
+      },
+    });
+  } catch (err: any) {
+    const isAbort = err?.name === 'AbortError';
+    console.error('/api/ai/chat error:', err?.message || err);
+    res.status(isAbort ? 504 : 500).json({
+      success: false,
+      error: isAbort
+        ? 'The AI request timed out. Please try a shorter question or try again.'
+        : 'An unexpected server error occurred while processing your request.',
     });
   }
 });
